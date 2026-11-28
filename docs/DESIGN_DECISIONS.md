@@ -4003,5 +4003,6 @@ image and runs its non-root and liveness smoke test.
 The coverage floor starts at 70% against the full `src/` tree. The
 initial Windows test run measured 71.6%, and the final gated run reached
 74.04%. Both ran with database-backed tests and the image smoke skipped.
-The P8.2 integration fixture work will provide a measurement with the
-database tests enabled.
+Enabling PostgreSQL and Redis integration tests on Windows brought line
+coverage to 87.74%. P8.2 adds Testcontainers so CI can run those integration
+tests automatically.

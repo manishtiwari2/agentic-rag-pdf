@@ -8,5 +8,7 @@
 - `uv run --no-sync ruff check src scripts`, `uv run --no-sync python scripts/check_types.py`, the Bandit scan, and the pinned dependency audit passed. Mypy reported 83 existing diagnostics and zero new ones.
 - `python -m src.cli validate-benchmark` and `python -m pytest tests/test_benchmark_smoke.py -q` passed.
 - Python 3.13 `pytest -q --cov=src --cov-report=term --cov-fail-under=70` returned 847 passed, 4 skipped and 74.04% coverage. Focused Python 3.10 tests passed after moving the generator pin into config.
-- Docker Desktop was stopped. Once it is running, use `docker info`, `docker build -t agentic-pdf-rag:ci .`, and `RAG_TEST_DOCKER_IMAGE` with `python -m pytest tests/test_docker_image.py -q`. Then run database tests with disposable PostgreSQL and Redis URLs.
-- After P8.1 verification, P8.2 adds Testcontainers for PostgreSQL and Redis integration tests.
+- `docker build -t agentic-pdf-rag:ci .` succeeded. With `RAG_TEST_DOCKER_IMAGE` set to the built tag, `python -m pytest tests/test_docker_image.py -q` returned 1 passed.
+- With disposable database and Redis URLs set after `docker info`, `python -m pytest tests/test_api.py tests/test_postgres_library.py tests/test_benchmark_smoke.py -q` returned 18 passed on Python 3.10.
+- With the same services, Python 3.13 `pytest -q --cov=src --cov-report=term --cov-fail-under=70` returned 864 passed, 2 skipped, and 87.74% coverage. The image smoke passed separately and the host OCR test requires Tesseract.
+- P8.2 adds Testcontainers for PostgreSQL and Redis integration tests.

@@ -49,6 +49,6 @@ with pgvector, Redis with arq for jobs, uv with a lockfile. English only.
 - [x] 7.3 Pinned HF model revisions, uv lockfile, `.env.example`, backup and restore script.
 
 ## P8 CI and docs
-- [ ] 8.1 CI: ruff, mypy, coverage gate, pip-audit, bandit, Docker build, fake-backend benchmark smoke.
+- [x] 8.1 CI: ruff, mypy, coverage gate, pip-audit, bandit, Docker build, fake-backend benchmark smoke.
 - [ ] 8.2 Integration tests with testcontainers Postgres and Redis.
 - [ ] 8.3 Docs: README quick start, DEPLOY runbook, SECURITY threat model. Update FLOW.md and MENTAL-MODEL.md.
