@@ -3977,3 +3977,31 @@ creates a new database, and loads it in one transaction. Switching
 against restored data. An in-place restore would require overwriting the
 active database and would prevent verification before cutover.
 [PostgreSQL dump and restore](https://www.postgresql.org/docs/16/backup-dump.html)
+
+## DD-090. Gate CI on tested, locked builds
+
+The Python matrix installs its dependencies from the uv lockfile. Ruff
+lints the app and scripts, and CI checks the formatting of changed Python
+files. Mypy checks every module under `src/`. CI compares diagnostics with
+a baseline keyed by file, code, and message, and fails when a diagnostic
+is added. The baseline starts with 83 existing diagnostics.
+[Ruff configuration](https://docs.astral.sh/ruff/configuration/)
+[Mypy with an existing codebase](https://mypy.readthedocs.io/en/stable/existing_code.html)
+
+Bandit gates medium and high severity findings. An inline suppression
+covers one table prompt that matches its SQL scanner. The standalone
+generator pins the default Qwen tokenizer and weights. Pip-audit scans
+the locked production requirements, using the upstream Torch version for
+advisory lookup of the CPU build.
+[Pip-audit](https://github.com/pypa/pip-audit)
+
+CI validates the benchmark dataset and runs a separate synthetic offline
+benchmark through the CLI. The smoke test checks a scored answer with a
+page citation and a scored refusal. A separate job builds the production
+image and runs its non-root and liveness smoke test.
+
+The coverage floor starts at 70% against the full `src/` tree. The
+initial Windows test run measured 71.6%, and the final gated run reached
+74.04%. Both ran with database-backed tests and the image smoke skipped.
+The P8.2 integration fixture work will provide a measurement with the
+database tests enabled.
