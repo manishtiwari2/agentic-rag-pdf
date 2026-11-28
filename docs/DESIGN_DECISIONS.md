@@ -4006,3 +4006,38 @@ initial Windows test run measured 71.6%, and the final gated run reached
 Enabling PostgreSQL and Redis integration tests on Windows brought line
 coverage to 87.74%. P8.2 adds Testcontainers so CI can run those integration
 tests automatically.
+
+## DD-091. Run integration tests with disposable services
+
+The `integration` dependency group installs Testcontainers for tests. The
+PostgreSQL and Redis fixtures start once per pytest session, use the pinned
+Compose images, and publish their ports on localhost. Pytest removes the
+containers at teardown. Local tests can use existing disposable services
+through `RAG_TEST_DATABASE_URL` and `RAG_TEST_REDIS_URL`. The PostgreSQL
+account must be able to create a database and a role.
+[Testcontainers for Python](https://github.com/testcontainers/testcontainers-python)
+
+Each integration test module runs the migration cycle in a fresh database
+and connects as a role subject to row-level security. The old schema-only
+fixture could reach `public.alembic_version` in the maintenance database
+(bug #17). A fresh database isolates the version table and all migrations.
+The fixture registers cleanup as it creates the test database and role,
+so a setup failure still triggers teardown.
+
+Run the same checks locally and in CI.
+
+```sh
+uv sync --locked --group quality --group integration --extra dev --extra api --extra postgres --extra faiss
+docker info
+uv run --no-sync pytest --require-integration --cov=src --cov-report=term-missing --cov-fail-under=85
+```
+
+An ordinary local pytest run skips tests that need a service when Docker
+or Testcontainers is unavailable. CI uses `--require-integration` to make
+that condition fail the job. Both CI Python versions use the 85% coverage
+floor. The test job allows 40 minutes for dependency and image setup and
+the full PDF benchmark suite.
+
+The full Windows runs on Python 3.10 and 3.13 each collected 867 tests,
+passed 865, and measured 87.74% line coverage. The host OCR test requires
+Tesseract. The production image smoke test passed separately.

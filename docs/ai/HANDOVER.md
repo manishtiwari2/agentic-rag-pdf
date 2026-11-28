@@ -1,14 +1,12 @@
 # Handover (keep to 15 lines; overwrite each session)
 
-- **Updated:** 2026-11-28
-- **Goal:** make the repo production-ready (see `ROADMAP.md`; full brief in `source/PRODUCTION-PROMPT.md`, local only).
-- **Branch:** `feat/p8-ci`, based on PR #64 merge `9c313c0`.
-- DD-090 covers Ruff, a mypy regression baseline, Bandit, a locked runtime dependency audit, a coverage floor, a synthetic benchmark, and an image build job.
-- Install CI tools with `uv sync --locked --group quality --extra dev --extra api --extra postgres --extra faiss`.
-- `uv run --no-sync ruff check src scripts`, `uv run --no-sync python scripts/check_types.py`, the Bandit scan, and the pinned dependency audit passed. Mypy reported 83 existing diagnostics and zero new ones.
-- `python -m src.cli validate-benchmark` and `python -m pytest tests/test_benchmark_smoke.py -q` passed.
-- Python 3.13 `pytest -q --cov=src --cov-report=term --cov-fail-under=70` returned 847 passed, 4 skipped and 74.04% coverage. Focused Python 3.10 tests passed after moving the generator pin into config.
-- `docker build -t agentic-pdf-rag:ci .` succeeded. With `RAG_TEST_DOCKER_IMAGE` set to the built tag, `python -m pytest tests/test_docker_image.py -q` returned 1 passed.
-- With disposable database and Redis URLs set after `docker info`, `python -m pytest tests/test_api.py tests/test_postgres_library.py tests/test_benchmark_smoke.py -q` returned 18 passed on Python 3.10.
-- With the same services, Python 3.13 `pytest -q --cov=src --cov-report=term --cov-fail-under=70` returned 864 passed, 2 skipped, and 87.74% coverage. The image smoke passed separately and the host OCR test requires Tesseract.
-- P8.2 adds Testcontainers for PostgreSQL and Redis integration tests.
+- Updated 2026-11-28. The production goal and phase list are in `ROADMAP.md`. The full brief is in local `source/PRODUCTION-PROMPT.md`.
+- `feat/p8-ci` is based on PR #64 merge `9c313c0`. P8.1 CI checks are recorded in DD-090.
+- P8.2 adds automatic pgvector and Redis containers in `tests/conftest.py`. Each test module gets a fresh database and a role subject to row-level security. See DD-091.
+- Install with `uv sync --locked --group quality --group integration --extra dev --extra api --extra postgres --extra faiss`.
+- Run `docker info`, then `uv run --no-sync pytest --require-integration --cov=src --cov-report=term-missing --cov-fail-under=85`.
+- Both Python 3.10 and 3.13 passed 865 tests at 87.74% coverage. Two tests skipped in each run for the separate image job and absent host Tesseract.
+- `python -m pytest --require-integration tests/test_api.py tests/test_postgres_library.py tests/test_benchmark_smoke.py` passed 19 tests. The migrated override kept its data and version, and fixture teardown removed its test databases and roles.
+- `python -m src.cli validate-benchmark`, Ruff, mypy baseline, Bandit, and the runtime dependency audit passed.
+- `docker build --tag agentic-pdf-rag:p82-smoke .` passed. With `RAG_TEST_DOCKER_IMAGE` set to that tag, `python -m pytest tests/test_docker_image.py` passed.
+- Next is P8.3, the README quick start, deploy runbook, threat model, and AI docs. The Phase 8 brief also calls for a small Locust script.
