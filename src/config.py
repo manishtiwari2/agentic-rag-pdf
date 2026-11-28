@@ -96,6 +96,8 @@ MODEL_REGISTRY: dict[str, ModelInfo] = {
 #: Dependency-free backends used when no weights are available.
 HASHING_EMBEDDER = "local/hashing-embedder"
 SCRIPTED_BACKEND = "local/scripted-extractive"
+DEFAULT_GENERATION_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
+DEFAULT_GENERATION_REVISION = "cdbee75f17c01a7cc42f958dc650907174af0554"
 #: Dependency-free reranker: joint query/passage term coverage (DD-048).
 OVERLAP_RERANKER = "local/term-overlap-reranker"
 #: Rule-based stand-ins for the agentic system's model-backed decisions
@@ -230,10 +232,18 @@ class IngestionConfig:
     max_ocr_pixels: int = 20_000_000
 
     def __post_init__(self) -> None:
-        for name in ("max_upload_mb", "max_pages", "max_ocr_pages", "max_ocr_pixels", "ocr_resolution"):
+        for name in (
+            "max_upload_mb",
+            "max_pages",
+            "max_ocr_pages",
+            "max_ocr_pixels",
+            "ocr_resolution",
+        ):
             value = getattr(self, name)
             if type(value) is not int or value <= 0:
-                raise ConfigurationError(f"ingestion.{name} must be a positive integer.")
+                raise ConfigurationError(
+                    f"ingestion.{name} must be a positive integer."
+                )
 
 
 @dataclass(frozen=True)
@@ -332,7 +342,7 @@ class RerankingConfig:
 
 @dataclass(frozen=True)
 class GenerationConfig:
-    model_id: str = "Qwen/Qwen3-4B-Instruct-2507"
+    model_id: str = DEFAULT_GENERATION_MODEL
     backend: Literal["auto", "transformers", "scripted"] = "auto"
     quantization: Literal["none", "8bit", "4bit"] = "4bit"
     device: Literal["auto", "cuda", "cpu"] = "auto"
@@ -352,12 +362,17 @@ class GenerationConfig:
     strict_evidence_budget: bool = False
 
     def __post_init__(self) -> None:
-        if self.strict_evidence_budget and min(self.max_context_chars, self.max_evidence_chars) <= 0:
+        if (
+            self.strict_evidence_budget
+            and min(self.max_context_chars, self.max_evidence_chars) <= 0
+        ):
             raise ConfigurationError("Generation evidence limits must be positive.")
         for name in ("call_timeout_s", "question_timeout_s"):
             value = getattr(self, name)
             if not math.isfinite(value) or value <= 0:
-                raise ConfigurationError(f"generation.{name} must be finite and positive.")
+                raise ConfigurationError(
+                    f"generation.{name} must be finite and positive."
+                )
 
 
 AgentBackend = Literal["llm", "rules"]
@@ -484,7 +499,9 @@ class RAGConfig:
                 quantization="none",
                 device="cpu",
             ),
-            reranking=RerankingConfig(model_id=OVERLAP_RERANKER, device="cpu", min_score=0.01),
+            reranking=RerankingConfig(
+                model_id=OVERLAP_RERANKER, device="cpu", min_score=0.01
+            ),
             agents=AgentConfig(
                 planner="rules", evidence_controller="rules", verifier="rules"
             ),
@@ -613,7 +630,11 @@ class RAGConfig:
                 (rer.license if rer else "unregistered") if self.uses_reranker else None
             ),
             "rerank_candidates": self.reranking.candidates if hybrid else None,
-            **({"reranker_min_score": self.reranker_score_floor} if self.reranker_score_floor is not None else {}),
+            **(
+                {"reranker_min_score": self.reranker_score_floor}
+                if self.reranker_score_floor is not None
+                else {}
+            ),
             **self._describe_agents(),
             "estimated_vram_gb": self.estimate_vram_gb(),
         }
@@ -632,13 +653,21 @@ class RAGConfig:
         return {
             "planner_enabled": a.planner_enabled if agentic else None,
             "planner": backend(a.planner_enabled, a.planner, RULE_PLANNER),
-            "max_sub_queries": a.max_sub_queries if agentic and a.planner_enabled else None,
-            "evidence_controller_enabled": a.evidence_controller_enabled if agentic else None,
+            "max_sub_queries": a.max_sub_queries
+            if agentic and a.planner_enabled
+            else None,
+            "evidence_controller_enabled": a.evidence_controller_enabled
+            if agentic
+            else None,
             "evidence_controller": backend(
-                a.evidence_controller_enabled, a.evidence_controller, RULE_EVIDENCE_CONTROLLER
+                a.evidence_controller_enabled,
+                a.evidence_controller,
+                RULE_EVIDENCE_CONTROLLER,
             ),
             "sufficiency_threshold": (
-                a.sufficiency_threshold if agentic and a.evidence_controller_enabled else None
+                a.sufficiency_threshold
+                if agentic and a.evidence_controller_enabled
+                else None
             ),
             "refinement_enabled": a.refinement_enabled if agentic else None,
             "missing_term_hint": self.uses_missing_term_hint if agentic else None,
@@ -647,7 +676,9 @@ class RAGConfig:
             "verification_enabled": a.verification_enabled if agentic else None,
             "verifier": backend(a.verification_enabled, a.verifier, RULE_VERIFIER),
             "verifier_support_threshold": (
-                a.verifier_support_threshold if agentic and a.verification_enabled else None
+                a.verifier_support_threshold
+                if agentic and a.verification_enabled
+                else None
             ),
             "max_regenerations": (
                 a.max_regenerations if agentic and a.verification_enabled else None
@@ -756,7 +787,9 @@ class RAGConfig:
     def _validate_agents(self) -> None:
         a = self.agents
         if a.on_verifier_unavailable not in ("refuse", "mark_unverified"):
-            raise ConfigurationError("agents.on_verifier_unavailable must be refuse or mark_unverified.")
+            raise ConfigurationError(
+                "agents.on_verifier_unavailable must be refuse or mark_unverified."
+            )
         if a.max_retrieval_iterations < 1:
             raise ConfigurationError(
                 "agents.max_retrieval_iterations counts retrieval rounds, the "
@@ -772,7 +805,9 @@ class RAGConfig:
         for name in ("sufficiency_threshold", "verifier_support_threshold"):
             value = getattr(a, name)
             if not 0.0 <= value <= 1.0:
-                raise ConfigurationError(f"agents.{name} must be in [0, 1], got {value}.")
+                raise ConfigurationError(
+                    f"agents.{name} must be in [0, 1], got {value}."
+                )
         scripted = (
             self.generation.backend == "scripted"
             or self.generation.model_id == SCRIPTED_BACKEND
@@ -781,7 +816,11 @@ class RAGConfig:
             name
             for name, enabled, kind in (
                 ("planner", a.planner_enabled, a.planner),
-                ("evidence_controller", a.evidence_controller_enabled, a.evidence_controller),
+                (
+                    "evidence_controller",
+                    a.evidence_controller_enabled,
+                    a.evidence_controller,
+                ),
                 ("verifier", a.verification_enabled, a.verifier),
             )
             if enabled and kind == "llm"

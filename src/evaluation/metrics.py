@@ -34,7 +34,10 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Sequence
 
 from ..benchmark.schema import Question
-from ..generation.abstention import ABSTENTION_PATTERNS_VERSION, is_abstention
+from ..generation.abstention import (
+    ABSTENTION_PATTERNS_VERSION,
+    is_abstention as is_abstention,
+)
 
 #: Bump when any formula, threshold or taxonomy rule below changes. Recorded
 #: with every result set.
@@ -376,7 +379,9 @@ class CitationScore:
             "cited_pages": list(self.cited_pages),
             "precision": None if self.precision is None else round(self.precision, 4),
             "gold_page_recall": (
-                None if self.gold_page_recall is None else round(self.gold_page_recall, 4)
+                None
+                if self.gold_page_recall is None
+                else round(self.gold_page_recall, 4)
             ),
             "any_correct": self.any_correct,
             "completeness": (
@@ -599,7 +604,9 @@ def score_retrieval(question: Question, retrieved: Sequence[Any]) -> RetrievalSc
         ndcg_at_10=_ndcg(gains),
         first_relevant_rank=first_rank,
         capped_ks=tuple(
-            k for k in sorted(set(RECALL_KS) | set(FULL_RECALL_KS)) if k > len(retrieved)
+            k
+            for k in sorted(set(RECALL_KS) | set(FULL_RECALL_KS))
+            if k > len(retrieved)
         ),
     )
 
@@ -674,7 +681,9 @@ def score_answer(
 
     correct = (
         1.0
-        if best_overlap >= CORRECTNESS_OVERLAP_THRESHOLD and best_numeric and not abstained
+        if best_overlap >= CORRECTNESS_OVERLAP_THRESHOLD
+        and best_numeric
+        and not abstained
         else 0.0
     )
     return AnswerScore(
@@ -698,7 +707,7 @@ def _supported_token_fraction(answer: str, evidence_text: str) -> float:
 
 
 def _numeric_faithfulness(answer: str, evidence_text: str) -> float | None:
-    """"The fraction of the answer's numbers that appear in the retrieved
+    """ "The fraction of the answer's numbers that appear in the retrieved
     evidence" (EVALUATION_PROTOCOL.md section 19.1), or None when it has none."""
     answer_numbers = numbers(answer)
     if not answer_numbers:
@@ -747,9 +756,7 @@ def score_citations(
 def _citation_completeness(answer: str) -> float | None:
     """Share of the answer's substantive sentences that carry a marker."""
     sentences = [
-        s
-        for s in _SENTENCE_SPLIT.split((answer or "").strip())
-        if content_tokens(s)
+        s for s in _SENTENCE_SPLIT.split((answer or "").strip()) if content_tokens(s)
     ]
     if not sentences:
         return None
@@ -956,7 +963,9 @@ def summarize(scores: Sequence[QuestionScore]) -> dict[str, Any]:
 
     # -- retrieval, over answerable questions only --------------------------
     for k in RECALL_KS:
-        summary[f"recall_at_{k}"] = _mean(s.retrieval.recall.get(k) for s in retrieval_scored)
+        summary[f"recall_at_{k}"] = _mean(
+            s.retrieval.recall.get(k) for s in retrieval_scored
+        )
     for k in FULL_RECALL_KS:
         summary[f"full_recall_at_{k}"] = _mean(
             s.retrieval.full_recall.get(k) for s in retrieval_scored
@@ -984,7 +993,9 @@ def summarize(scores: Sequence[QuestionScore]) -> dict[str, Any]:
     # of evidence. Keyed on question_type, which every stored record carries.
     multi_all = [s for s in scores if s.question_type in FULL_RECALL_REQUIRED_TYPES]
     summary["n_multi_hop_comparison"] = len(multi_all)
-    summary["accuracy_multi_hop_comparison"] = _mean(s.answer.correct for s in multi_all)
+    summary["accuracy_multi_hop_comparison"] = _mean(
+        s.answer.correct for s in multi_all
+    )
     summary["faithfulness"] = _mean(s.answer.faithfulness_token for s in scores)
     summary["faithfulness_numeric"] = _mean(
         s.answer.faithfulness_numeric for s in scores

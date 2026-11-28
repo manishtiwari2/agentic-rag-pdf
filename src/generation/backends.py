@@ -25,10 +25,19 @@ from collections import Counter
 from threading import BoundedSemaphore
 from typing import Protocol, runtime_checkable
 
-from ..config import GenerationConfig
+from ..config import (
+    DEFAULT_GENERATION_MODEL,
+    DEFAULT_GENERATION_REVISION,
+    GenerationConfig,
+)
 from ..deadlines import remaining_seconds, run_bounded
 from ..errors import GenerationError, ModelLoadError
-from .prompts import ABSTENTION_SENTENCE, MISSING_TERMS_HEADER, TABLE_SYSTEM_PROMPT, parse_user_prompt
+from .prompts import (
+    ABSTENTION_SENTENCE,
+    MISSING_TERMS_HEADER,
+    TABLE_SYSTEM_PROMPT,
+    parse_user_prompt,
+)
 from .table_calculator import scripted_cell_selection
 
 
@@ -66,14 +75,25 @@ class ScriptedBackend:
     name = "scripted"
     _slot = BoundedSemaphore(1)
 
-    def __init__(self, match_threshold: float = DEFAULT_MATCH_THRESHOLD, config: GenerationConfig | None = None) -> None:
+    def __init__(
+        self,
+        match_threshold: float = DEFAULT_MATCH_THRESHOLD,
+        config: GenerationConfig | None = None,
+    ) -> None:
         self.match_threshold = match_threshold
         self.config = config or GenerationConfig()
 
     def generate(self, system_prompt: str, user_prompt: str) -> str:
-        answer = scripted_cell_selection if system_prompt == TABLE_SYSTEM_PROMPT else self._answer
+        answer = (
+            scripted_cell_selection
+            if system_prompt == TABLE_SYSTEM_PROMPT
+            else self._answer
+        )
         return run_bounded(
-            "Model call", self.config.call_timeout_s, self._slot, lambda: answer(user_prompt)
+            "Model call",
+            self.config.call_timeout_s,
+            self._slot,
+            lambda: answer(user_prompt),
         )
 
     def _answer(self, user_prompt: str) -> str:
@@ -222,7 +242,9 @@ class HuggingFaceBackend:
                         bnb_4bit_use_double_quant=True,
                     )
                 else:
-                    kwargs["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
+                    kwargs["quantization_config"] = BitsAndBytesConfig(
+                        load_in_8bit=True
+                    )
             except ImportError as exc:  # pragma: no cover
                 raise ModelLoadError(
                     f"{self.config.quantization} quantization needs "
@@ -237,10 +259,17 @@ class HuggingFaceBackend:
         if self.config.device == "auto":
             kwargs["device_map"] = "auto"
 
+        revision = (
+            DEFAULT_GENERATION_REVISION
+            if self.config.model_id == DEFAULT_GENERATION_MODEL
+            else None
+        )
         try:
-            self._tokenizer = AutoTokenizer.from_pretrained(self.config.model_id)
+            self._tokenizer = AutoTokenizer.from_pretrained(
+                self.config.model_id, revision=revision
+            )
             self._model = AutoModelForCausalLM.from_pretrained(
-                self.config.model_id, **kwargs
+                self.config.model_id, revision=revision, **kwargs
             )
         except Exception as exc:  # pragma: no cover - environment dependent
             raise ModelLoadError(
@@ -256,7 +285,9 @@ class HuggingFaceBackend:
 
     def generate(self, system_prompt: str, user_prompt: str) -> str:
         return run_bounded(
-            "Model call", self.config.call_timeout_s, self._slot,
+            "Model call",
+            self.config.call_timeout_s,
+            self._slot,
             lambda: self._generate(system_prompt, user_prompt),
         )
 
