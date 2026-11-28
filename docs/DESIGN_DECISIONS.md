@@ -4041,3 +4041,23 @@ the full PDF benchmark suite.
 The full Windows runs on Python 3.10 and 3.13 each collected 867 tests,
 passed 865, and measured 87.74% line coverage. The host OCR test requires
 Tesseract. The production image smoke test passed separately.
+
+## DD-092. Rehearse deployment and recovery on the CPU stack
+
+The README starts with the CPU Compose configuration. It exercises the web
+workspace, migrations, worker, PostgreSQL, and Redis with offline stand-ins.
+The runbook covers the Ollama and vLLM configurations for model-backed
+deployments. The architecture and threat model document the boundaries
+around these services and the data they handle.
+
+The recovery walkthrough restores an archive into a fresh database and
+verifies the citation and chat before reopening traffic. Keeping the
+original database available makes the cutover reversible. Password rotation
+changes both PostgreSQL roles and recreates the services that use them.
+
+A disposable CPU Compose project reached readiness, rejected a malformed
+upload, indexed a valid PDF, and returned a streamed answer with a highlighted
+citation. A second account received 404 for the source, search, and deletion.
+The backup and restore rehearsal preserved the original database, citation,
+and chat. Both database passwords were rotated successfully.
+[Deployment runbook](DEPLOY.md) · [Security threat model](SECURITY.md)

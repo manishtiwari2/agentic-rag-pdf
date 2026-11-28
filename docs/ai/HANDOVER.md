@@ -1,12 +1,11 @@
 # Handover (keep to 15 lines; overwrite each session)
 
 - Updated 2026-11-28. The production goal and phase list are in `ROADMAP.md`. The full brief is in local `source/PRODUCTION-PROMPT.md`.
-- `feat/p8-ci` is based on PR #64 merge `9c313c0`. P8.1 CI checks are recorded in DD-090.
-- P8.2 adds automatic pgvector and Redis containers in `tests/conftest.py`. Each test module gets a fresh database and a role subject to row-level security. See DD-091.
-- Install with `uv sync --locked --group quality --group integration --extra dev --extra api --extra postgres --extra faiss`.
-- Run `docker info`, then `uv run --no-sync pytest --require-integration --cov=src --cov-report=term-missing --cov-fail-under=85`.
-- Both Python 3.10 and 3.13 passed 865 tests at 87.74% coverage. Two tests skipped in each run for the separate image job and absent host Tesseract.
-- `python -m pytest --require-integration tests/test_api.py tests/test_postgres_library.py tests/test_benchmark_smoke.py` passed 19 tests. The migrated override kept its data and version, and fixture teardown removed its test databases and roles.
-- `python -m src.cli validate-benchmark`, Ruff, mypy baseline, Bandit, and the runtime dependency audit passed.
-- `docker build --tag agentic-pdf-rag:p82-smoke .` passed. With `RAG_TEST_DOCKER_IMAGE` set to that tag, `python -m pytest tests/test_docker_image.py` passed.
-- Next is P8.3, the README quick start, deploy runbook, threat model, and AI docs. The Phase 8 brief also calls for a small Locust script.
+- `feat/p8-ci` is based on PR #64 merge `9c313c0`. P8 changes are local.
+- P8.3 adds a five-command CPU web quick start, `docs/DEPLOY.md`, `docs/SECURITY.md`, and the deployment diagram in `docs/ARCHITECTURE.md`. See DD-092.
+- `docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d --build --wait --wait-timeout 900` reached readiness in a disposable project with its own `.env` and port.
+- A new account uploaded a PDF and got a streamed answer and highlighted citation. An invalid upload returned 422. A second account got 404 on citation, search, and deletion.
+- `python scripts/postgres_backup.py backup /secure/backups/rag.dump` and `python scripts/postgres_backup.py restore /secure/backups/rag.dump --database rag_restored` were rehearsed with the temporary archive and project. Switching databases and rotating both passwords preserved access.
+- `python -m pytest --require-integration tests/test_compose_config.py tests/test_postgres_backup.py tests/test_api.py tests/test_postgres_library.py tests/test_benchmark_smoke.py` returned 24 passed. `python -m src.cli validate-benchmark` returned `Benchmark OK.`
+- P8.2 full suites passed on Python 3.10 and 3.13 with 865 passes and 87.74% coverage each. Run `uv run --no-sync pytest --require-integration --cov=src --cov-fail-under=85` after `docker info`.
+- Next is P8.4, the small Locust load script from the Phase 8 brief.
