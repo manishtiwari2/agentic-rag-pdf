@@ -8,6 +8,11 @@ parser genuinely swappable; this is what keeps it swappable.
 from __future__ import annotations
 
 import importlib.util
+import os
+import subprocess
+from contextlib import ExitStack
+from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
@@ -15,6 +20,161 @@ from src.config import ChunkingConfig, IngestionConfig, RAGConfig
 from src.ingestion.parser import PARSERS, build_parser
 
 from . import pdf_fixtures
+
+
+# Keep the integration services aligned with the pinned Compose images.
+POSTGRES_IMAGE = "pgvector/pgvector:0.8.2-pg16-bookworm@sha256:00ba258a66dac104fd5171074a0084462a64a1369d8513f3d0a634e2f24d15bc"
+REDIS_IMAGE = "redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--require-integration",
+        action="store_true",
+        help="Fail if the PostgreSQL and Redis integration tests cannot run.",
+    )
+
+
+def pytest_configure(config):
+    if config.getoption("--require-integration"):
+        for module in ("sqlalchemy", "fastapi", "arq"):
+            if importlib.util.find_spec(module) is None:
+                raise pytest.UsageError(
+                    "Install the api and postgres extras to require integration tests."
+                )
+
+
+def _integration_unavailable(request, message):
+    if request.config.getoption("--require-integration"):
+        pytest.fail(message, pytrace=False)
+    pytest.skip(message)
+
+
+@pytest.fixture(scope="session")
+def docker_ready(request):
+    message = "Start Docker and confirm that docker info succeeds."
+    try:
+        result = subprocess.run(
+            ["docker", "info", "--format", "{{.ServerVersion}}"],
+            capture_output=True,
+            timeout=15,
+            check=False,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        _integration_unavailable(request, message)
+    if result.returncode != 0:
+        _integration_unavailable(request, message)
+
+
+def _require_testcontainers(request):
+    if importlib.util.find_spec("testcontainers") is None:
+        _integration_unavailable(
+            request, "Install the integration dependency group to start test services."
+        )
+
+
+def _bind_to_localhost(container, port):
+    # Testcontainers passes the ports mapping to the Docker SDK, which accepts a host IP and port.
+    container.ports[str(port)] = ("127.0.0.1", 0)
+
+
+@pytest.fixture(scope="session")
+def postgres_url(request, docker_ready):
+    override = os.environ.get("RAG_TEST_DATABASE_URL")
+    if override:
+        yield override
+        return
+
+    _require_testcontainers(request)
+    from testcontainers.postgres import PostgresContainer
+
+    postgres = PostgresContainer(
+        POSTGRES_IMAGE,
+        username="test_admin",
+        password=uuid4().hex,
+        dbname="postgres",
+        driver="psycopg",
+    )
+    _bind_to_localhost(postgres, 5432)
+    with postgres:
+        yield postgres.get_connection_url(host="127.0.0.1")
+
+
+@pytest.fixture(scope="session")
+def redis_url(request, docker_ready):
+    override = os.environ.get("RAG_TEST_REDIS_URL")
+    if override:
+        yield override
+        return
+
+    _require_testcontainers(request)
+    from testcontainers.core.container import DockerContainer
+    from testcontainers.core.wait_strategies import LogMessageWaitStrategy
+
+    redis = DockerContainer(REDIS_IMAGE).waiting_for(
+        LogMessageWaitStrategy("Ready to accept connections").with_startup_timeout(30)
+    )
+    _bind_to_localhost(redis, 6379)
+    with redis:
+        yield f"redis://127.0.0.1:{redis.get_exposed_port(6379)}/0"
+
+
+@pytest.fixture(scope="module")
+def engine(postgres_url):
+    from alembic import command
+    from alembic.config import Config
+
+    from src.storage.database import build_engine
+
+    suffix = uuid4().hex
+    database, role = f"test_rag_{suffix}", f"test_role_{suffix}"
+    password = uuid4().hex
+    with ExitStack() as cleanup:
+        admin = build_engine(postgres_url)
+        cleanup.callback(admin.dispose)
+        conn = cleanup.enter_context(
+            admin.connect().execution_options(isolation_level="AUTOCOMMIT")
+        )
+
+        conn.exec_driver_sql(
+            f"CREATE ROLE {role} LOGIN NOBYPASSRLS PASSWORD '{password}'"
+        )
+        cleanup.callback(conn.exec_driver_sql, f"DROP ROLE {role}")
+        # A fresh database keeps Alembic's version table and public schema isolated.
+        conn.exec_driver_sql(f"CREATE DATABASE {database} TEMPLATE template0")
+        cleanup.callback(conn.exec_driver_sql, f"DROP DATABASE {database} WITH (FORCE)")
+
+        url = admin.url.difference_update_query(("dbname",)).set(database=database)
+        migrated = build_engine(url.render_as_string(hide_password=False))
+        cleanup.callback(migrated.dispose)
+        with migrated.begin() as migration_conn:
+            if (
+                migration_conn.exec_driver_sql("SELECT current_database()").scalar_one()
+                != database
+            ):
+                pytest.fail(
+                    "The PostgreSQL connection did not select the isolated test database."
+                )
+            config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+            config.attributes["connection"] = migration_conn
+            command.upgrade(config, "head")
+            command.downgrade(config, "base")
+            command.upgrade(config, "head")
+            command.check(config)
+            migration_conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA public TO {role}")
+            migration_conn.exec_driver_sql(
+                f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {role}"
+            )
+            migration_conn.exec_driver_sql(
+                f"GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO {role}"
+            )
+
+        app_url = url.difference_update_query(("user", "password")).set(
+            username=role, password=password
+        )
+        app = build_engine(app_url.render_as_string(hide_password=False))
+        cleanup.callback(app.dispose)
+        yield app
 
 
 def _installed(name: str) -> bool:
