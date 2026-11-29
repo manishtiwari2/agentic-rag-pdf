@@ -52,4 +52,4 @@ with pgvector, Redis with arq for jobs, uv with a lockfile. English only.
 - [x] 8.1 CI: ruff, mypy, coverage gate, pip-audit, bandit, Docker build, fake-backend benchmark smoke.
 - [x] 8.2 Integration tests with testcontainers Postgres and Redis.
 - [x] 8.3 Document the quick start, deployment runbook, threat model, and architecture. Refresh the AI docs.
-- [ ] 8.4 Small Locust load test against a local Compose stack.
+- [x] 8.4 Small Locust load test against a local Compose stack.

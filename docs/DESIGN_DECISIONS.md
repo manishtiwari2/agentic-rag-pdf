@@ -4061,3 +4061,20 @@ citation. A second account received 404 for the source, search, and deletion.
 The backup and restore rehearsal preserved the original database, citation,
 and chat. Both database passwords were rotated successfully.
 [Deployment runbook](DEPLOY.md) · [Security threat model](SECURITY.md)
+
+## DD-093. Run the authenticated load test locally
+
+Locust lives in a locked, optional `loadtest` group. Each virtual user creates
+its own account and uploads a generated PDF through the normal API. It waits
+for the worker to finish, then reads the library and asks a question. This
+exercises the account, queue, document, and answer paths together.
+
+The scenario uses a disposable loopback deployment and spaces out questions
+to stay within ordinary quotas. It records a failure if the stream reports
+an error or lacks a cited answer, even when the status is 200. The test exits
+nonzero if it completes without reaching `/ask`.
+
+The two-user CPU Compose run recorded 24 requests and four cited answers with
+zero failures. Repeated questions may use the answer cache. These counts verify
+the workflow on offline stand-ins.
+[Load test instructions](DEPLOY.md#run-a-small-load-test)

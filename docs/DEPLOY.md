@@ -185,3 +185,24 @@ backup directory and give operators access to it through local permissions.
 Use `docker compose down` with the same profile flags to stop the stack and
 retain named volumes. `down --volumes` deletes project volumes, including
 the database and model caches.
+
+## Run a small load test
+
+Start a disposable CPU Compose project and confirm `/ready` first. From the
+repository root, run the locked Locust scenario on Python 3.13.
+
+```sh
+uv run --locked --python 3.13 --group loadtest --extra dev locust -f scripts/locustfile.py --headless --host http://localhost:8000 --users 2 --spawn-rate 1 --run-time 25s --stop-timeout 10 --exit-code-on-error 1
+```
+
+Use the disposable project's loopback port. Each virtual user registers,
+signs in, and uploads a generated two-page PDF. Once indexing finishes, it
+loads the library and asks a question every six to eight seconds. Check for
+zero failures and a `POST /ask` row. An error event in an HTTP 200 stream
+counts as a failure, and a run with zero `/ask` requests exits nonzero.
+
+The scenario creates test accounts and documents in the chosen project.
+Remove the disposable project and its volumes when finished. Repeated
+questions may use the answer cache. Interpret these timings as a workflow
+smoke on the CPU stack.
+[Locust headless mode](https://docs.locust.io/en/stable/running-without-web-ui.html)
