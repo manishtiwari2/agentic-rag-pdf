@@ -34,7 +34,15 @@ from typing import Protocol, Sequence, runtime_checkable
 from ..config import RULE_EVIDENCE_CONTROLLER, AgentConfig
 from ..generation.prompts import DOCUMENT_TEXT_IS_DATA
 from ..retrieval.retriever import RetrievedChunk
-from .text import JSONParseError, content_terms, extract_json, numbers_in, stem, stems, truncate
+from .text import (
+    JSONParseError,
+    content_terms,
+    extract_json,
+    numbers_in,
+    stem,
+    stems,
+    truncate,
+)
 
 ANSWER = "answer"
 RETRIEVE_AGAIN = "retrieve_again"
@@ -135,9 +143,13 @@ class RuleBasedEvidenceController:
         else:
             parts = []
             if short:
-                parts.append(f"{len(short)} of {len(coverage)} queries below coverage {threshold}")
+                parts.append(
+                    f"{len(short)} of {len(coverage)} queries below coverage {threshold}"
+                )
             if missing_numbers:
-                parts.append(f"question numbers absent from context: {list(missing_numbers)}")
+                parts.append(
+                    f"question numbers absent from context: {list(missing_numbers)}"
+                )
             reason = "; ".join(parts)
         return EvidenceDecision(
             sufficient=sufficient,
@@ -168,7 +180,8 @@ Reply with one JSON object and nothing else, with exactly these keys:
 
 def _evidence_prompt(question: str, context: Sequence[RetrievedChunk]) -> str:
     blocks = "\n\n".join(
-        f"[{number}]\n{item.chunk.text.strip()}" for number, item in enumerate(context, 1)
+        f"[{number}]\n{item.chunk.text.strip()}"
+        for number, item in enumerate(context, 1)
     )
     return f"PASSAGES\n{blocks}\n\nQUESTION\n{question.strip()}\n\nJSON:"
 
@@ -180,7 +193,9 @@ class LLMEvidenceController:
     missing terms whichever controller decided, and the rules are the fallback.
     """
 
-    def __init__(self, backend, config: AgentConfig | None = None, label: str = "llm") -> None:
+    def __init__(
+        self, backend, config: AgentConfig | None = None, label: str = "llm"
+    ) -> None:
         self.backend = backend
         self.config = config or AgentConfig()
         self.name = label
@@ -199,19 +214,27 @@ class LLMEvidenceController:
             return rules
         raw = ""
         try:
-            raw = self.backend.generate(EVIDENCE_SYSTEM_PROMPT, _evidence_prompt(question, context))
+            raw = self.backend.generate(
+                EVIDENCE_SYSTEM_PROMPT, _evidence_prompt(question, context)
+            )
             data = extract_json(raw)
             sufficient = data.get("sufficient")
             confidence = data.get("confidence")
             reason = data.get("reason", "")
             if not isinstance(sufficient, bool):
                 raise JSONParseError("sufficient is not a boolean")
-            if not isinstance(confidence, (int, float)) or isinstance(confidence, bool) or not 0 <= confidence <= 1:
+            if (
+                not isinstance(confidence, (int, float))
+                or isinstance(confidence, bool)
+                or not 0 <= confidence <= 1
+            ):
                 raise JSONParseError("confidence is not a number in [0, 1]")
             if not isinstance(reason, str):
                 raise JSONParseError("reason is not a string")
             if data.get("next_action") not in NEXT_ACTIONS:
-                raise JSONParseError(f"next_action {data.get('next_action')!r} is not one of {NEXT_ACTIONS}")
+                raise JSONParseError(
+                    f"next_action {data.get('next_action')!r} is not one of {NEXT_ACTIONS}"
+                )
         except (JSONParseError, ValueError, TypeError) as exc:
             return replace(
                 rules,
@@ -236,7 +259,9 @@ class LLMEvidenceController:
         )
 
 
-def build_evidence_controller(config: AgentConfig, backend=None, label: str = "llm") -> EvidenceController:
+def build_evidence_controller(
+    config: AgentConfig, backend=None, label: str = "llm"
+) -> EvidenceController:
     if config.evidence_controller == "llm":
         return LLMEvidenceController(backend, config, label=label)
     return RuleBasedEvidenceController(config)
