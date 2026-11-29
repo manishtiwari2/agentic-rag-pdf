@@ -42,7 +42,14 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Sequence
 
 from .agents.conflicts import POLICY_REFUSED, apply_policy, build_conflict_detector
-from .agents.evidence import ABSTAIN, ANSWER, RETRIEVE_AGAIN, EvidenceController, build_evidence_controller
+from .agents.evidence import (
+    ABSTAIN,
+    ANSWER,
+    RETRIEVE_AGAIN,
+    EvidenceController,
+    RuleBasedEvidenceController,
+    build_evidence_controller,
+)
 from .agents.planner import Planner, build_planner
 from .agents.refinement import MissingTermsRefiner, Refiner
 from .agents.state import AgentState, RetrievalRound
@@ -105,7 +112,9 @@ class RAGResult:
     retrieved: tuple[RetrievedChunk, ...]
     abstained: bool
     metadata: dict[str, object] = field(default_factory=dict)
-    ranking: tuple[RetrievedChunk, ...] | None = field(default=None, repr=False, compare=False)
+    ranking: tuple[RetrievedChunk, ...] | None = field(
+        default=None, repr=False, compare=False
+    )
 
     @property
     def cited_pages(self) -> tuple[int, ...]:
@@ -199,8 +208,11 @@ class _RetrieveThenGenerate:
     strategy = ""
 
     def __init__(
-        self, config: RAGConfig | None = None, *,
-        embedder: Embedder | None = None, backend: LLMBackend | None = None,
+        self,
+        config: RAGConfig | None = None,
+        *,
+        embedder: Embedder | None = None,
+        backend: LLMBackend | None = None,
     ) -> None:
         self.config = (config or RAGConfig.default()).validate()
         if self.config.retrieval.strategy != self.strategy:
@@ -215,7 +227,9 @@ class _RetrieveThenGenerate:
         self._embedder = embedder
         self._retriever = self._build_retriever()
         self._generator = GroundedGenerator(
-            self.config.generation, backend=backend, hint_missing_terms=self.config.uses_missing_term_hint,
+            self.config.generation,
+            backend=backend,
+            hint_missing_terms=self.config.uses_missing_term_hint,
             table_calculator=self.config.uses_table_calculator,
         )
         self.document: Document | None = None
@@ -244,7 +258,10 @@ class _RetrieveThenGenerate:
         raise NotImplementedError
 
     def _dense_retriever(self) -> DenseRetriever:
-        return DenseRetriever(self._embedder or build_embedder(self.config.embedding), self.config.retrieval)
+        return DenseRetriever(
+            self._embedder or build_embedder(self.config.embedding),
+            self.config.retrieval,
+        )
 
     def _rank(
         self, question: str, k: int
@@ -254,8 +271,11 @@ class _RetrieveThenGenerate:
     # -- indexing -----------------------------------------------------------
 
     def load_index(
-        self, chunks: Sequence[Chunk], store: VectorStore,
-        versions: dict[str, DocumentVersion], source_names: dict[str, str],
+        self,
+        chunks: Sequence[Chunk],
+        store: VectorStore,
+        versions: dict[str, DocumentVersion],
+        source_names: dict[str, str],
     ) -> None:
         """Attach precomputed vectors and rebuild lexical retrieval from the same chunks."""
         self._retriever.index(chunks, store=store)
@@ -263,7 +283,9 @@ class _RetrieveThenGenerate:
         self.versions, self.source_names = dict(versions), dict(source_names)
 
     @request_scope("index PDF")
-    def index(self, pdf_path: str | os.PathLike[str], version: str | None = None) -> Document:
+    def index(
+        self, pdf_path: str | os.PathLike[str], version: str | None = None
+    ) -> Document:
         """Parse, chunk and index a PDF. Errors here are explicit by design.
 
         ``version`` is an optional user-supplied date or label (DD-074).
@@ -321,7 +343,9 @@ class _RetrieveThenGenerate:
             try:
                 document = self._parser.parse(path)
             except IngestionError as exc:
-                logging.getLogger(__name__).warning("PDF indexing failed (%s)", type(exc).__name__)
+                logging.getLogger(__name__).warning(
+                    "PDF indexing failed (%s)", type(exc).__name__
+                )
                 if on_error is None:
                     raise
                 on_error(path, exc)
@@ -342,7 +366,9 @@ class _RetrieveThenGenerate:
                     "document_id": d.document_id,
                     "source_name": d.source_name,
                     "pages": d.page_count,
-                    "ocr_pages": [p.page_number for p in d.pages if p.metadata.get("ocr")],
+                    "ocr_pages": [
+                        p.page_number for p in d.pages if p.metadata.get("ocr")
+                    ],
                     "chunks": sum(1 for c in chunks if c.document_id == d.document_id),
                     "version": self.versions[d.document_id].to_record(),
                 }
@@ -372,7 +398,10 @@ class _RetrieveThenGenerate:
     # -- querying -----------------------------------------------------------
 
     def ask(self, question: str, top_k: int | None = None) -> RAGResult:
-        return run_question(self.config.generation.question_timeout_s, lambda: self._ask(question, top_k))
+        return run_question(
+            self.config.generation.question_timeout_s,
+            lambda: self._ask(question, top_k),
+        )
 
     def _ask(self, question: str, top_k: int | None) -> RAGResult:
         if not self.is_indexed:
@@ -417,7 +446,10 @@ class _RetrieveThenGenerate:
 
     def retrieve(self, question: str, k: int | None = None) -> list[RetrievedChunk]:
         """Rank evidence within the same question budget used by ask."""
-        return run_question(self.config.generation.question_timeout_s, lambda: self._retrieve(question, k))
+        return run_question(
+            self.config.generation.question_timeout_s,
+            lambda: self._retrieve(question, k),
+        )
 
     def _retrieve(self, question: str, k: int | None) -> list[RetrievedChunk]:
         """Rank chunks without generating an answer.
@@ -452,22 +484,41 @@ class _RetrieveThenGenerate:
             return self._generate_with_conflicts(question, retrieved)
         return self._generate_graded(question, retrieved, grade)
 
-    def _reranker_grade(self, retrieved: list[RetrievedChunk]) -> dict[str, float | bool | None] | None:
+    def _reranker_grade(
+        self, retrieved: list[RetrievedChunk]
+    ) -> dict[str, float | bool | None] | None:
         floor = self.config.reranker_score_floor
         if floor is None or not retrieved:
             return None
-        scores = (item.retrieved.reranker_score for item in build_evidence(retrieved, self.config.generation))
-        best = max((score for score in scores if score is not None and math.isfinite(score)), default=None)
-        return {"floor": floor, "score": best, "passed": best is not None and best >= floor}
+        scores = (
+            item.retrieved.reranker_score
+            for item in build_evidence(retrieved, self.config.generation)
+        )
+        best = max(
+            (score for score in scores if score is not None and math.isfinite(score)),
+            default=None,
+        )
+        return {
+            "floor": floor,
+            "score": best,
+            "passed": best is not None and best >= floor,
+        }
 
     def _generate_graded(
-        self, question: str, retrieved: list[RetrievedChunk], grade: dict[str, float | bool | None] | None,
+        self,
+        question: str,
+        retrieved: list[RetrievedChunk],
+        grade: dict[str, float | bool | None] | None,
     ) -> GeneratedAnswer:
         weak = grade is not None and not grade["passed"]
         generated = self._generator.generate(question, [] if weak else retrieved)
         if grade is not None:
             generated.metadata["reranker_grade"] = grade
-        return replace(generated, abstention_reason=LOW_RERANKER_SCORE) if weak else generated
+        return (
+            replace(generated, abstention_reason=LOW_RERANKER_SCORE)
+            if weak
+            else generated
+        )
 
     def _generate_with_conflicts(
         self, question: str, retrieved: list[RetrievedChunk]
@@ -485,7 +536,9 @@ class _RetrieveThenGenerate:
             question,
             retrieved,
             report,
-            lambda chunks: self._generate_graded(question, chunks, self._reranker_grade(chunks)),
+            lambda chunks: self._generate_graded(
+                question, chunks, self._reranker_grade(chunks)
+            ),
             self.config.generation,
             self._generator.backend.name,
         )
@@ -533,8 +586,12 @@ class HybridRAGPipeline(_RetrieveThenGenerate):
     strategy = "hybrid"
 
     def __init__(
-        self, config: RAGConfig | None = None, reranker: Reranker | None = None,
-        *, embedder: Embedder | None = None, backend: LLMBackend | None = None,
+        self,
+        config: RAGConfig | None = None,
+        reranker: Reranker | None = None,
+        *,
+        embedder: Embedder | None = None,
+        backend: LLMBackend | None = None,
     ) -> None:
         super().__init__(config, embedder=embedder, backend=backend)
         self.reranker: Reranker | None = None
@@ -555,7 +612,12 @@ class HybridRAGPipeline(_RetrieveThenGenerate):
     @property
     def stages(self) -> tuple[str, ...]:
         if self.reranker is not None:
-            return (STAGE_RETRIEVAL, STAGE_RERANKING, STAGE_CONTEXT_SELECTION, STAGE_GENERATION)
+            return (
+                STAGE_RETRIEVAL,
+                STAGE_RERANKING,
+                STAGE_CONTEXT_SELECTION,
+                STAGE_GENERATION,
+            )
         return (STAGE_RETRIEVAL, STAGE_CONTEXT_SELECTION, STAGE_GENERATION)
 
     def _pools(
@@ -672,7 +734,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
 
     # -- the retrieval loop -------------------------------------------------
 
-    def _merge(self, rankings: Sequence[Sequence[RetrievedChunk]]) -> list[RetrievedChunk]:
+    def _merge(
+        self, rankings: Sequence[Sequence[RetrievedChunk]]
+    ) -> list[RetrievedChunk]:
         """One query's ranking as it is; several fused by RRF (DD-045, DD-051).
 
         With a single query nothing is re-scored, which is what makes the
@@ -688,15 +752,23 @@ class AgenticRAGPipeline(HybridRAGPipeline):
             for item in ranking:
                 score = item.reranker_score
                 if score is not None and math.isfinite(score):
-                    reranker_scores[item.chunk_id] = max(score, reranker_scores.get(item.chunk_id, score))
+                    reranker_scores[item.chunk_id] = max(
+                        score, reranker_scores.get(item.chunk_id, score)
+                    )
         return [
-            replace(item, source="+".join(dict.fromkeys(item.source.split("+"))),
-                    reranker_score=reranker_scores.get(item.chunk_id))
+            replace(
+                item,
+                source="+".join(dict.fromkeys(item.source.split("+"))),
+                reranker_score=reranker_scores.get(item.chunk_id),
+            )
             for item in fused
         ]
 
     def _retrieval_loop(
-        self, question: str, k: int, state: AgentState,
+        self,
+        question: str,
+        k: int,
+        state: AgentState,
         first_ranking: tuple[list[RetrievedChunk], list[RetrievedChunk]] | None = None,
     ) -> _LoopOutcome:
         """Plan, retrieve, assess and refine, within the configured caps."""
@@ -715,7 +787,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
             state.retrieval_strategy = plan.retrieval_strategy
             # The cap is re-applied here: an injected planner is trusted no
             # more than an LLM one.
-            queries = list(dict.fromkeys(plan.sub_queries or (question,)))[: agents.max_sub_queries]
+            queries = list(dict.fromkeys(plan.sub_queries or (question,)))[
+                : agents.max_sub_queries
+            ]
         state.query_variants = list(queries)
 
         cap = self.config.max_retrieval_iterations or 1
@@ -737,7 +811,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
                     pool, ranked = first_ranking
                 else:
                     _, pool, ranked, _ = self._pools(query)
-                    state.reranker_calls += int(self.reranker is not None and bool(pool))
+                    state.reranker_calls += int(
+                        self.reranker is not None and bool(pool)
+                    )
                 pools.append(pool)
                 rankings.append(ranked)
                 issued.append(query)
@@ -767,10 +843,14 @@ class AgenticRAGPipeline(HybridRAGPipeline):
                 parse_failed=decision.parse_failed,
             )
             round_.evidence_decision = decision.to_record()
-            state.evidence_status = "sufficient" if decision.sufficient else "insufficient"
+            state.evidence_status = (
+                "sufficient" if decision.sufficient else "insufficient"
+            )
 
             if decision.next_action == ANSWER:
-                state.stop_reason = "sufficient" if decision.sufficient else "controller_answered"
+                state.stop_reason = (
+                    "sufficient" if decision.sufficient else "controller_answered"
+                )
                 action = ANSWER
                 break
             if decision.next_action == RETRIEVE_AGAIN and can_retrieve_again:
@@ -795,11 +875,17 @@ class AgenticRAGPipeline(HybridRAGPipeline):
             "max_retrieval_iterations": cap,
             "iterations_used": state.iteration,
             "hit_cap": action == ABSTAIN and state.stop_reason == "max_iterations",
-            "max_sub_queries": agents.max_sub_queries if self.planner is not None else None,
-            "sub_queries_truncated": (state.planner or {}).get("truncated_sub_queries", 0)
+            "max_sub_queries": agents.max_sub_queries
+            if self.planner is not None
+            else None,
+            "sub_queries_truncated": (state.planner or {}).get(
+                "truncated_sub_queries", 0
+            )
             if self.planner is not None
             else 0,
-            "max_regenerations": agents.max_regenerations if self.verifier is not None else None,
+            "max_regenerations": agents.max_regenerations
+            if self.verifier is not None
+            else None,
             "regenerations_used": 0,
         }
         return _LoopOutcome(
@@ -832,7 +918,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
         return self._run_agentic(question, top_k)
 
     def _run_agentic(
-        self, question: str, top_k: int | None,
+        self,
+        question: str,
+        top_k: int | None,
         first_ranking: tuple[list[RetrievedChunk], list[RetrievedChunk]] | None = None,
     ) -> RAGResult:
         if not self.is_indexed:
@@ -879,36 +967,64 @@ class AgenticRAGPipeline(HybridRAGPipeline):
                 if verification_status == VERIFICATION_UNAVAILABLE:
                     logging.getLogger(__name__).warning("Verifier unavailable")
                     if self.config.agents.on_verifier_unavailable == "mark_unverified":
-                        generated = replace(generated, answer=f"Unverified answer: {generated.answer}")
+                        generated = replace(
+                            generated, answer=f"Unverified answer: {generated.answer}"
+                        )
                     else:
-                        generated = self._refuse(generated.evidence, "verification_unavailable")
+                        generated = self._refuse(
+                            generated.evidence, "verification_unavailable"
+                        )
                         abstention_source = "verifier"
-                elif verification_status == VERIFICATION_FAILED and not generated.abstained:
+                elif (
+                    verification_status == VERIFICATION_FAILED
+                    and not generated.abstained
+                ):
                     generated = self._refuse(generated.evidence, "verification_failed")
                     abstention_source = "verifier"
                 elif generated.abstained:
                     abstention_source = "generator"
 
-        if self.strategy == "adaptive" and not generated.abstained and not generated.citations:
+        if (
+            self.strategy == "adaptive"
+            and not generated.abstained
+            and not generated.citations
+        ):
             generated = self._refuse(generated.evidence, "uncited")
             abstention_source = "generator"
         if generated.abstention_reason == LOW_RERANKER_SCORE:
             abstention_source = "reranker"
         state.verification_status = verification_status
         return self._finish(
-            k, outcome, generated, state, stages, started=started, retrieved_at=retrieved_at,
-            abstention_source=abstention_source, draft=draft,
+            k,
+            outcome,
+            generated,
+            state,
+            stages,
+            started=started,
+            retrieved_at=retrieved_at,
+            abstention_source=abstention_source,
+            draft=draft,
         )
 
     def _finish(
-        self, k: int, outcome: _LoopOutcome, generated: GeneratedAnswer, state: AgentState,
-        stages: list[str], *, started: float, retrieved_at: float,
-        abstention_source: str | None = None, draft: GeneratedAnswer | None = None,
+        self,
+        k: int,
+        outcome: _LoopOutcome,
+        generated: GeneratedAnswer,
+        state: AgentState,
+        stages: list[str],
+        *,
+        started: float,
+        retrieved_at: float,
+        abstention_source: str | None = None,
+        draft: GeneratedAnswer | None = None,
     ) -> RAGResult:
         question, verification_status = state.query, state.verification_status
         context = outcome.ranking[:k]
         state.selected_context = [e.chunk_id for e in generated.evidence]
-        withheld = verification_status == VERIFICATION_UNAVAILABLE and generated.abstained
+        withheld = (
+            verification_status == VERIFICATION_UNAVAILABLE and generated.abstained
+        )
         if withheld:
             draft = None
         state.draft_answer = draft.answer if draft is not None else None
@@ -920,7 +1036,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
         }
         refinement_changed = None
         if not withheld and abstention_source != "reranker":
-            refinement_changed = self._refinement_counterfactual(question, outcome, draft, context, state)
+            refinement_changed = self._refinement_counterfactual(
+                question, outcome, draft, context, state
+            )
 
         pre_top = outcome.pre_rerank[:k]
         metadata: dict[str, object] = {
@@ -1005,7 +1123,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
         return generated
 
     def _refuse(
-        self, evidence_source: Sequence[RetrievedChunk] | Sequence[EvidenceItem], reason: str
+        self,
+        evidence_source: Sequence[RetrievedChunk] | Sequence[EvidenceItem],
+        reason: str,
     ) -> GeneratedAnswer:
         """The canonical refusal, keeping the evidence the system had looked at.
 
@@ -1017,7 +1137,12 @@ class AgenticRAGPipeline(HybridRAGPipeline):
         if evidence_source and isinstance(evidence_source[0], EvidenceItem):
             evidence = tuple(evidence_source)  # type: ignore[arg-type]
         else:
-            evidence = tuple(build_evidence(list(evidence_source), self.config.generation))  # type: ignore[arg-type]
+            evidence = tuple(
+                build_evidence(
+                    list(evidence_source),  # type: ignore[arg-type]
+                    self.config.generation,
+                )
+            )
         return GeneratedAnswer(
             answer=ABSTENTION_SENTENCE,
             raw_answer=ABSTENTION_SENTENCE,
@@ -1035,7 +1160,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
         try:
             if generated.calculation is not None:
                 verification = Verification(
-                    SUPPORTED, VERIFICATION_PASSED, backend="table_calculator",
+                    SUPPORTED,
+                    VERIFICATION_PASSED,
+                    backend="table_calculator",
                     reason="Code calculated the result from validated table cells",
                 )
             else:
@@ -1078,7 +1205,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
             and regenerations < self.config.agents.max_regenerations
         ):
             by_number = {e.number: e.chunk_id for e in generated.evidence}
-            blamed = {by_number[n] for n in verification.blamed_evidence if n in by_number}
+            blamed = {
+                by_number[n] for n in verification.blamed_evidence if n in by_number
+            }
             if not blamed - excluded:
                 break
             excluded |= blamed
@@ -1110,10 +1239,17 @@ class AgenticRAGPipeline(HybridRAGPipeline):
         system's model calls and never reach the answer (DD-053). None when
         only one round ran.
         """
-        if state.iteration <= 1 or not self.config.agents.record_refinement_counterfactual:
+        if (
+            state.iteration <= 1
+            or not self.config.agents.record_refinement_counterfactual
+        ):
             return None
         first = self._generate(question, outcome.first_context, state, diagnostic=True)
-        final = draft if draft is not None else self._generate(question, context, state, diagnostic=True)
+        final = (
+            draft
+            if draft is not None
+            else self._generate(question, context, state, diagnostic=True)
+        )
         changed = _normalized(first.answer) != _normalized(final.answer)
         state.counterfactual = {
             "first_round_context": [r.chunk_id for r in outcome.first_context],
@@ -1148,17 +1284,38 @@ class AdaptiveRAGPipeline(AgenticRAGPipeline):
         state.reranker_calls = int(self.reranker is not None and bool(pool))
         state.retrieved_chunk_ids = [item.chunk_id for item in pool[:k]]
         state.reranked_chunk_ids = [item.chunk_id for item in context]
-        state.rounds.append(RetrievalRound(
-            iteration=1, queries=[question],
-            candidates={question: [item.chunk_id for item in pool]},
-            reranked={question: [item.chunk_id for item in ranking]},
-            merged_chunk_ids=state.reranked_chunk_ids,
-        ))
+        state.rounds.append(
+            RetrievalRound(
+                iteration=1,
+                queries=[question],
+                candidates={question: [item.chunk_id for item in pool]},
+                reranked={question: [item.chunk_id for item in ranking]},
+                merged_chunk_ids=state.reranked_chunk_ids,
+            )
+        )
         stages = list(self.stages)
         draft = self._generate(question, context, state)
         if not draft.abstained and draft.citations:
-            stages.append(STAGE_VERIFICATION)
-            state.verification_status = self._verify_once(question, draft, state).status
+            if self.evidence_controller is not None and draft.calculation is None:
+                cited = {citation.evidence_number for citation in draft.citations}
+                passages = [
+                    item.text for item in draft.evidence if item.number in cited
+                ]
+                decision = RuleBasedEvidenceController(
+                    self.config.agents
+                ).assess_passages(
+                    question, [question], passages, can_retrieve_again=True
+                )
+                state.rounds[0].evidence_decision = decision.to_record()
+                state.evidence_status = (
+                    "sufficient" if decision.sufficient else "insufficient"
+                )
+                stages.append(STAGE_EVIDENCE_ASSESSMENT)
+            if state.evidence_status != "insufficient":
+                stages.append(STAGE_VERIFICATION)
+                state.verification_status = self._verify_once(
+                    question, draft, state
+                ).status
 
         conflict = draft.metadata.get("conflict_policy") == POLICY_REFUSED
         accepted = state.verification_status == VERIFICATION_PASSED
@@ -1166,35 +1323,53 @@ class AdaptiveRAGPipeline(AgenticRAGPipeline):
             state.stop_reason = "conflict_refused" if conflict else "verified"
             outcome = _LoopOutcome(ranking, pool, ANSWER, context)
             result = self._finish(
-                k, outcome, draft, state, stages, started=started, retrieved_at=retrieved_at,
-                abstention_source="conflicts" if conflict else None, draft=draft if accepted else None,
+                k,
+                outcome,
+                draft,
+                state,
+                stages,
+                started=started,
+                retrieved_at=retrieved_at,
+                abstention_source="conflicts" if conflict else None,
+                draft=draft if accepted else None,
             )
-            result.metadata.update(adaptive_path="first_pass", adaptive_reason=state.stop_reason)
+            result.metadata.update(
+                adaptive_path="first_pass", adaptive_reason=state.stop_reason
+            )
             return result
 
         if draft.abstained:
             reason = draft.abstention_reason
         elif not draft.citations:
             reason = "uncited"
+        elif state.evidence_status == "insufficient":
+            reason = "evidence_insufficient"
         else:
             reason = f"verification_{state.verification_status}"
         fallback_started = time.perf_counter()
         result = self._run_agentic(question, k, first_ranking=(pool, ranking))
         metadata = result.metadata
         metadata.update(
-            adaptive_path="agentic", adaptive_reason=reason,
+            adaptive_path="agentic",
+            adaptive_reason=reason,
             adaptive_first_pass={
                 "verification_status": state.verification_status,
+                "evidence_decision": state.rounds[0].evidence_decision,
                 "model_calls": state.total_model_calls,
                 "reranker_calls": state.reranker_calls,
             },
-            retrieval_s=round(float(metadata["retrieval_s"]) + retrieved_at - started, 3),
-            generation_s=round(float(metadata["generation_s"]) + fallback_started - retrieved_at, 3),
+            retrieval_s=round(
+                float(metadata["retrieval_s"]) + retrieved_at - started, 3
+            ),
+            generation_s=round(
+                float(metadata["generation_s"]) + fallback_started - retrieved_at, 3
+            ),
             latency_s=round(time.perf_counter() - started, 3),
             model_calls=int(metadata["model_calls"]) + state.total_model_calls,
             reranker_calls=int(metadata["reranker_calls"]) + state.reranker_calls,
             llm_decisions=int(metadata["llm_decisions"]) + state.llm_decisions,
-            llm_parse_failures=int(metadata["llm_parse_failures"]) + state.llm_parse_failures,
+            llm_parse_failures=int(metadata["llm_parse_failures"])
+            + state.llm_parse_failures,
         )
         return result
 
@@ -1221,8 +1396,11 @@ SYSTEMS: dict[str, type[_RetrieveThenGenerate]] = {
 
 
 def build_pipeline(
-    config: RAGConfig | None = None, *, embedder: Embedder | None = None,
-    backend: LLMBackend | None = None, reranker: Reranker | None = None,
+    config: RAGConfig | None = None,
+    *,
+    embedder: Embedder | None = None,
+    backend: LLMBackend | None = None,
+    reranker: Reranker | None = None,
 ) -> _RetrieveThenGenerate:
     """The system ``config`` describes -- Baseline A, B or the agentic system --
     chosen by configuration alone."""

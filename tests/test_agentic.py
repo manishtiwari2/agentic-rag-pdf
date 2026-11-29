@@ -39,7 +39,7 @@ from src.agents.verifier import (
     RuleBasedVerifier,
     Verification,
 )
-from src.benchmark.schema import Question, load_questions
+from src.benchmark.schema import load_questions
 from src.config import RULE_PLANNER, RAGConfig
 from src.errors import ConfigurationError
 from src.evaluation.benchmark import _probe, run_benchmark_cli, score_result
@@ -124,7 +124,10 @@ class AlwaysAgain:
     def assess(self, question, queries, context, can_retrieve_again):
         self.calls += 1
         return EvidenceDecision(
-            sufficient=False, confidence=0.0, reason="never enough", next_action=RETRIEVE_AGAIN
+            sufficient=False,
+            confidence=0.0,
+            reason="never enough",
+            next_action=RETRIEVE_AGAIN,
         )
 
 
@@ -188,9 +191,14 @@ class TestAdaptive:
     @staticmethod
     def config(base):
         agentic = agentic_config(base, evidence_controller_enabled=False)
-        return dataclasses.replace(agentic, retrieval=dataclasses.replace(agentic.retrieval, strategy="adaptive"))
+        return dataclasses.replace(
+            agentic,
+            retrieval=dataclasses.replace(agentic.retrieval, strategy="adaptive"),
+        )
 
-    def test_adaptive_is_opt_in_and_reuses_agentic_indexes(self, offline_config, monkeypatch):
+    def test_adaptive_is_opt_in_and_reuses_agentic_indexes(
+        self, offline_config, monkeypatch
+    ):
         from src.api.settings import Settings
 
         for key, value in (
@@ -207,13 +215,24 @@ class TestAdaptive:
         assert original.retrieval.strategy == "agentic"
         assert isinstance(build_pipeline(adaptive), AdaptiveRAGPipeline)
         assert adaptive.fingerprint() != original.fingerprint()
-        assert adaptive.fingerprint(for_index=True) == original.fingerprint(for_index=True)
-        invalid = dataclasses.replace(adaptive, agents=dataclasses.replace(adaptive.agents, verification_enabled=False))
-        with pytest.raises(ConfigurationError, match="adaptive strategy requires verification"):
+        assert adaptive.fingerprint(for_index=True) == original.fingerprint(
+            for_index=True
+        )
+        invalid = dataclasses.replace(
+            adaptive,
+            agents=dataclasses.replace(adaptive.agents, verification_enabled=False),
+        )
+        with pytest.raises(
+            ConfigurationError, match="adaptive strategy requires verification"
+        ):
             invalid.validate()
 
-    @pytest.mark.parametrize("failure", [None, "refusal", "uncited", "failed", "unavailable"])
-    def test_adaptive_runs_the_full_loop_only_when_needed(self, offline_config, structured_pdf_path, failure):
+    @pytest.mark.parametrize(
+        "failure", [None, "refusal", "uncited", "failed", "unavailable"]
+    )
+    def test_adaptive_runs_the_full_loop_only_when_needed(
+        self, offline_config, structured_pdf_path, failure
+    ):
         first = {
             "refusal": ABSTENTION_SENTENCE,
             "uncited": "A first draft without citations.",
@@ -237,7 +256,9 @@ class TestAdaptive:
 
         backend, verifier = Backend(""), Verifier()
         pipeline = AdaptiveRAGPipeline(
-            self.config(offline_config), backend=backend, verifier=verifier,
+            self.config(offline_config),
+            backend=backend,
+            verifier=verifier,
             planner=Exploding() if failure is None else None,
         )
         pipeline.index(structured_pdf_path)
@@ -245,17 +266,87 @@ class TestAdaptive:
 
         assert not result.abstained and result.citations
         assert result.metadata["verification_status"] == VERIFICATION_PASSED
-        assert result.metadata["adaptive_path"] == ("first_pass" if failure is None else "agentic")
+        assert result.metadata["adaptive_path"] == (
+            "first_pass" if failure is None else "agentic"
+        )
         assert (STAGE_PLANNING in result.metadata["stages"]) == (failure is not None)
         assert backend.calls == (1 if failure is None else 2)
         assert verifier.calls == (2 if failure in ("failed", "unavailable") else 1)
         assert result.metadata["model_calls"] == backend.calls + verifier.calls
         assert result.metadata["reranker_calls"] == 1
-        assert result.ranking and _probe(Exploding(), self.QUESTION, result) == result.ranking[:10]
+        assert (
+            result.ranking
+            and _probe(Exploding(), self.QUESTION, result) == result.ranking[:10]
+        )
 
-    def test_adaptive_refuses_when_both_verifications_are_unavailable(self, offline_config, structured_pdf_path):
+    @pytest.mark.parametrize("case", ["supported", "missing_history", "wrong_citation"])
+    def test_first_pass_checks_the_question_against_cited_passages(
+        self, offline_config, structured_pdf_path, monkeypatch, case
+    ):
+        question = (
+            "What employer or role did Riley hold immediately before joining Northstar?"
+        )
+        current = "Riley's current employer is Northstar."
+        past = "Before joining Northstar, Riley's previous employer was Willow Labs and the role was analyst."
+        evidence = {
+            "supported": items(past),
+            "missing_history": items(current),
+            "wrong_citation": items(current, past),
+        }[case]
+        evidence = [dataclasses.replace(hit, reranker_score=1.0) for hit in evidence]
+        drafts = iter(
+            [f"{past} [C1]"]
+            if case == "supported"
+            else [f"{current} [C1]", f"{past} [C2]"]
+        )
+
+        class Backend(Canned):
+            def generate(self, system_prompt, user_prompt):
+                self.calls += 1
+                return next(drafts)
+
+        config = self.config(offline_config)
+        config = dataclasses.replace(
+            config,
+            agents=dataclasses.replace(
+                config.agents,
+                evidence_controller_enabled=True,
+                refinement_enabled=False,
+            ),
+        )
+        backend = Backend("")
+        pipeline = AdaptiveRAGPipeline(config, backend=backend)
+        pipeline.index(structured_pdf_path)
+        monkeypatch.setattr(
+            pipeline, "_pools", lambda _: (evidence, evidence, evidence, {})
+        )
+
+        result = pipeline.ask(question)
+
+        if case == "supported":
+            assert result.metadata["adaptive_path"] == "first_pass"
+            assert not result.abstained and backend.calls == 1
+            return
+        assert result.metadata["adaptive_path"] == "agentic"
+        assert result.metadata["adaptive_reason"] == "evidence_insufficient"
+        assert (
+            result.metadata["adaptive_first_pass"]["verification_status"]
+            == VERIFICATION_NOT_RUN
+        )
+        if case == "missing_history":
+            assert result.answer == ABSTENTION_SENTENCE and not result.citations
+            assert backend.calls == 1
+        else:
+            assert not result.abstained and "Willow Labs" in result.answer
+            assert result.cited_pages == (2,) and backend.calls == 2
+
+    def test_adaptive_refuses_when_both_verifications_are_unavailable(
+        self, offline_config, structured_pdf_path
+    ):
         backend = Canned(self.ANSWER)
-        pipeline = AdaptiveRAGPipeline(self.config(offline_config), backend=backend, verifier=Raising())
+        pipeline = AdaptiveRAGPipeline(
+            self.config(offline_config), backend=backend, verifier=Raising()
+        )
         pipeline.index(structured_pdf_path)
         result = pipeline.ask(self.QUESTION)
 
@@ -273,7 +364,9 @@ class TestAdaptive:
 
 class TestConfiguration:
     def test_the_configuration_chooses_the_agentic_system(self, offline_config):
-        assert type(build_pipeline(agentic_config(offline_config))) is AgenticRAGPipeline
+        assert (
+            type(build_pipeline(agentic_config(offline_config))) is AgenticRAGPipeline
+        )
 
     def test_offline_agents_are_the_rule_based_stand_ins(self):
         described = agentic_config(RAGConfig.offline()).describe()
@@ -281,22 +374,40 @@ class TestConfiguration:
         assert described["evidence_controller"].startswith("local/rule-based")
         assert described["verifier"].startswith("local/rule-based")
 
-    def test_generation_gates_change_the_run_fingerprint_without_invalidating_indexes(self):
-        base = agentic_config(RAGConfig.offline(), missing_term_hint=False, table_calculator=False)
-        original = dataclasses.replace(base, reranking=dataclasses.replace(base.reranking, min_score=None))
+    def test_generation_gates_change_the_run_fingerprint_without_invalidating_indexes(
+        self,
+    ):
+        base = agentic_config(
+            RAGConfig.offline(), missing_term_hint=False, table_calculator=False
+        )
+        original = dataclasses.replace(
+            base, reranking=dataclasses.replace(base.reranking, min_score=None)
+        )
         graded = dataclasses.replace(
-            original, reranking=dataclasses.replace(original.reranking, min_score=0.5),
+            original,
+            reranking=dataclasses.replace(original.reranking, min_score=0.5),
         )
         assert graded.fingerprint() != original.fingerprint()
         assert graded.fingerprint(for_index=True) == original.fingerprint()
-        hinted = dataclasses.replace(graded, agents=dataclasses.replace(graded.agents, missing_term_hint=True))
+        hinted = dataclasses.replace(
+            graded, agents=dataclasses.replace(graded.agents, missing_term_hint=True)
+        )
         assert hinted.fingerprint() != graded.fingerprint()
         assert hinted.fingerprint(for_index=True) == graded.fingerprint(for_index=True)
-        calculated = dataclasses.replace(hinted, agents=dataclasses.replace(hinted.agents, table_calculator=True))
+        calculated = dataclasses.replace(
+            hinted, agents=dataclasses.replace(hinted.agents, table_calculator=True)
+        )
         assert calculated.fingerprint() != hinted.fingerprint()
-        assert calculated.fingerprint(for_index=True) == hinted.fingerprint(for_index=True)
-        invalid = dataclasses.replace(graded, reranking=dataclasses.replace(graded.reranking, min_score=float("nan")))
-        with pytest.raises(ConfigurationError, match="reranking.min_score must be finite"):
+        assert calculated.fingerprint(for_index=True) == hinted.fingerprint(
+            for_index=True
+        )
+        invalid = dataclasses.replace(
+            graded,
+            reranking=dataclasses.replace(graded.reranking, min_score=float("nan")),
+        )
+        with pytest.raises(
+            ConfigurationError, match="reranking.min_score must be finite"
+        ):
             invalid.validate()
 
     def test_llm_agents_are_refused_on_the_scripted_backend(self):
@@ -308,8 +419,12 @@ class TestConfiguration:
 
     @pytest.mark.parametrize(
         "field, value",
-        [("max_retrieval_iterations", 0), ("max_sub_queries", 0),
-         ("max_regenerations", -1), ("sufficiency_threshold", 1.5)],
+        [
+            ("max_retrieval_iterations", 0),
+            ("max_sub_queries", 0),
+            ("max_regenerations", -1),
+            ("sufficiency_threshold", 1.5),
+        ],
     )
     def test_bounds_are_validated(self, field, value):
         with pytest.raises(ConfigurationError, match=field):
@@ -340,16 +455,20 @@ class TestPlanner:
         assert plan.sub_queries == ("What is BM25?",)
 
     def test_llm_sub_queries_are_capped(self):
-        many = json.dumps({
-            "question_type": "multi_hop",
-            "sub_queries": [f"query {i}" for i in range(50)],
-            "retrieval_strategy": "dense",
-            "requires_iteration": True,
-        })
+        many = json.dumps(
+            {
+                "question_type": "multi_hop",
+                "sub_queries": [f"query {i}" for i in range(50)],
+                "retrieval_strategy": "dense",
+                "requires_iteration": True,
+            }
+        )
         plan = LLMPlanner(Canned(many)).plan("A and B?")
         assert len(plan.sub_queries) == 3
         assert plan.truncated_sub_queries == 48
-        assert plan.retrieval_strategy == "hybrid" and plan.suggested_strategy == "dense"
+        assert (
+            plan.retrieval_strategy == "hybrid" and plan.suggested_strategy == "dense"
+        )
 
     def test_json_is_parsed_strictly(self):
         assert extract_json('text ```{"a": {"b": 1}}``` more') == {"a": {"b": 1}}
@@ -359,14 +478,19 @@ class TestPlanner:
 
 
 def items(*texts):
-    return [RetrievedChunk(chunk=chunk(i, t), score=1.0, rank=i + 1) for i, t in enumerate(texts)]
+    return [
+        RetrievedChunk(chunk=chunk(i, t), score=1.0, rank=i + 1)
+        for i, t in enumerate(texts)
+    ]
 
 
 class TestEvidenceControllerAndRefinement:
     def test_covered_evidence_is_sufficient(self):
         decision = RuleBasedEvidenceController().assess(
-            "How are chunks embedded?", ["How are chunks embedded?"],
-            items("The method embeds every chunk."), True,
+            "How are chunks embedded?",
+            ["How are chunks embedded?"],
+            items("The method embeds every chunk."),
+            True,
         )
         assert decision.sufficient and decision.next_action == ANSWER
 
@@ -385,8 +509,10 @@ class TestEvidenceControllerAndRefinement:
     def test_a_missing_number_with_more_anchors_is_refined(self):
         question = "What was the median indexing latency on the T4 GPU in 2019?"
         decision = RuleBasedEvidenceController().assess(
-            question, [question],
-            items("Median indexing latency on the T4 GPU was 4 seconds in 2021."), True,
+            question,
+            [question],
+            items("Median indexing latency on the T4 GPU was 4 seconds in 2021."),
+            True,
         )
         assert decision.missing_numbers == ("2019",)
         assert MissingTermsRefiner().refine(question, decision, [question]) == [
@@ -401,8 +527,10 @@ class TestEvidenceControllerAndRefinement:
 
     def test_llm_garbage_falls_back_to_the_rules(self):
         decision = LLMEvidenceController(Canned("no json")).assess(
-            "How are chunks embedded?", ["How are chunks embedded?"],
-            items("The method embeds every chunk."), True,
+            "How are chunks embedded?",
+            ["How are chunks embedded?"],
+            items("The method embeds every chunk."),
+            True,
         )
         assert decision.parse_failed and decision.sufficient
 
@@ -418,13 +546,17 @@ class TestVerifier:
 
     def test_a_number_not_in_the_cited_evidence_fails(self):
         result = RuleBasedVerifier().verify(
-            "q", "Peak memory reached 12.1 GB. [C1]", self.evidence("Peak memory reached 9.4 GB.")
+            "q",
+            "Peak memory reached 12.1 GB. [C1]",
+            self.evidence("Peak memory reached 9.4 GB."),
         )
         assert result.verdict == UNSUPPORTED and result.status == VERIFICATION_FAILED
 
     def test_an_uncited_claim_fails(self):
         result = RuleBasedVerifier().verify(
-            "q", "Peak memory reached 9.4 GB.", self.evidence("Peak memory reached 9.4 GB.")
+            "q",
+            "Peak memory reached 9.4 GB.",
+            self.evidence("Peak memory reached 9.4 GB."),
         )
         assert result.status == VERIFICATION_FAILED
 
@@ -435,7 +567,9 @@ class TestVerifier:
         assert result.status == VERIFICATION_PASSED
 
     def test_llm_garbage_is_unavailable_never_passed(self):
-        result = LLMVerifier(Canned("looks fine to me")).verify("q", "A. [C1]", self.evidence("A."))
+        result = LLMVerifier(Canned("looks fine to me")).verify(
+            "q", "A. [C1]", self.evidence("A.")
+        )
         assert result.status == VERIFICATION_UNAVAILABLE and result.verdict is None
 
 
@@ -446,11 +580,15 @@ class TestVerifier:
 
 class TestEveryLoopStopsAtItsCap:
     @pytest.mark.parametrize("cap", [1, 2, 3, 5])
-    def test_retrieval_rounds_stop_at_the_cap(self, offline_config, structured_pdf_path, cap):
+    def test_retrieval_rounds_stop_at_the_cap(
+        self, offline_config, structured_pdf_path, cap
+    ):
         controller, refiner = AlwaysAgain(), FreshQueries()
         pipeline = indexed(
             agentic_config(offline_config, max_retrieval_iterations=cap),
-            structured_pdf_path, evidence_controller=controller, refiner=refiner,
+            structured_pdf_path,
+            evidence_controller=controller,
+            refiner=refiner,
         )
         result = pipeline.ask("How are chunks embedded?")
         trace = result.metadata["agent_trace"]
@@ -474,17 +612,24 @@ class TestEveryLoopStopsAtItsCap:
                 )
 
         pipeline = indexed(
-            agentic_config(offline_config, max_sub_queries=2), structured_pdf_path, planner=Many()
+            agentic_config(offline_config, max_sub_queries=2),
+            structured_pdf_path,
+            planner=Many(),
         )
         result = pipeline.ask("How are chunks embedded?")
         assert len(result.metadata["agent_trace"]["rounds"][0]["queries"]) == 2
 
     @pytest.mark.parametrize("cap", [0, 1, 2])
-    def test_regenerations_stop_at_the_cap(self, offline_config, structured_pdf_path, cap):
+    def test_regenerations_stop_at_the_cap(
+        self, offline_config, structured_pdf_path, cap
+    ):
         verifier = Rejecting()
         pipeline = indexed(
-            agentic_config(offline_config, max_regenerations=cap, evidence_controller_enabled=False),
-            structured_pdf_path, verifier=verifier,
+            agentic_config(
+                offline_config, max_regenerations=cap, evidence_controller_enabled=False
+            ),
+            structured_pdf_path,
+            verifier=verifier,
         )
         result = pipeline.ask("What recall did the hybrid system achieve?")
         bounds = result.metadata["agent_trace"]["bounds"]
@@ -496,13 +641,19 @@ class TestEveryLoopStopsAtItsCap:
         assert len(generations) == bounds["regenerations_used"] + 1
         assert verifier.calls == sum(1 for g in generations if not g["abstained"])
         assert result.answer == ABSTENTION_SENTENCE
-        assert result.metadata["abstention_source"] in ("verifier", "generator", "reranker")
+        assert result.metadata["abstention_source"] in (
+            "verifier",
+            "generator",
+            "reranker",
+        )
         if result.metadata["abstention_source"] == "reranker":
             assert result.metadata["reranker_grade"]["passed"] is False
 
 
 @pytest.mark.parametrize("score", [0.10, 0.40])
-def test_reranker_floor_uses_raw_scores_after_query_fusion(offline_config, structured_pdf_path, score):
+def test_reranker_floor_uses_raw_scores_after_query_fusion(
+    offline_config, structured_pdf_path, score
+):
     question = "How does the branching model differ from trunk-based development?"
 
     class FixedReranker:
@@ -511,17 +662,27 @@ def test_reranker_floor_uses_raw_scores_after_query_fusion(offline_config, struc
         def score(self, query, passages):
             return [0.05 if query == question else score] * len(passages)
 
-    config = agentic_config(offline_config, evidence_controller_enabled=False, verification_enabled=False)
-    config = dataclasses.replace(config, reranking=dataclasses.replace(config.reranking, min_score=0.40))
+    config = agentic_config(
+        offline_config, evidence_controller_enabled=False, verification_enabled=False
+    )
+    config = dataclasses.replace(
+        config, reranking=dataclasses.replace(config.reranking, min_score=0.40)
+    )
     backend = Canned("The hybrid system achieved 0.65 recall. [C1]")
-    pipeline = indexed(config, structured_pdf_path, reranker=FixedReranker(), backend=backend)
+    pipeline = indexed(
+        config, structured_pdf_path, reranker=FixedReranker(), backend=backend
+    )
 
     result = pipeline.ask(question)
 
     assert len(result.metadata["sub_queries"]) > 1
     assert result.metadata["top_score"] < 0.40
     passed = score >= 0.40
-    assert result.metadata["reranker_grade"] == {"floor": 0.40, "score": score, "passed": passed}
+    assert result.metadata["reranker_grade"] == {
+        "floor": 0.40,
+        "score": score,
+        "passed": passed,
+    }
     if passed:
         assert not result.abstained and result.citations and backend.calls == 1
     else:
@@ -541,7 +702,11 @@ class TestEachSwitchRemovesItsComponent:
         "switch, component, stage",
         [
             ("planner_enabled", "planner", STAGE_PLANNING),
-            ("evidence_controller_enabled", "evidence_controller", STAGE_EVIDENCE_ASSESSMENT),
+            (
+                "evidence_controller_enabled",
+                "evidence_controller",
+                STAGE_EVIDENCE_ASSESSMENT,
+            ),
             ("refinement_enabled", "refiner", STAGE_REFINEMENT),
             ("verification_enabled", "verifier", STAGE_VERIFICATION),
         ],
@@ -551,7 +716,8 @@ class TestEachSwitchRemovesItsComponent:
     ):
         pipeline = indexed(
             agentic_config(offline_config, **{switch: False}),
-            structured_pdf_path, **{component: Exploding()},
+            structured_pdf_path,
+            **{component: Exploding()},
         )
         assert getattr(pipeline, component) is None
         for question in QUESTIONS:
@@ -565,13 +731,19 @@ class TestEachSwitchRemovesItsComponent:
     def test_all_agents_off_is_baseline_b(self, offline_config, structured_pdf_path):
         off = indexed(
             agentic_config(
-                offline_config, planner_enabled=False, evidence_controller_enabled=False,
-                refinement_enabled=False, verification_enabled=False, missing_term_hint=False, table_calculator=False,
+                offline_config,
+                planner_enabled=False,
+                evidence_controller_enabled=False,
+                refinement_enabled=False,
+                verification_enabled=False,
+                missing_term_hint=False,
+                table_calculator=False,
             ),
             structured_pdf_path,
         )
         hybrid_config = dataclasses.replace(
-            offline_config, retrieval=dataclasses.replace(offline_config.retrieval, strategy="hybrid")
+            offline_config,
+            retrieval=dataclasses.replace(offline_config.retrieval, strategy="hybrid"),
         )
         baseline = HybridRAGPipeline(hybrid_config)
         baseline.index(structured_pdf_path)
@@ -608,7 +780,9 @@ class TestHarnessNeutrality:
             probed = on.retrieve(question, 10)
             again = on.ask(question)
             assert self.strip(bare.metadata) == self.strip(again.metadata)
-            assert [r.chunk_id for r in bare.retrieved] == [r.chunk_id for r in probed][: len(bare.retrieved)]
+            assert [r.chunk_id for r in bare.retrieved] == [r.chunk_id for r in probed][
+                : len(bare.retrieved)
+            ]
             assert off.ask(question).answer == bare.answer
 
 
@@ -618,10 +792,19 @@ class TestHarnessNeutrality:
 
 
 def verified_result(answer, draft=None, status=VERIFICATION_FAILED, stages=True):
-    retrieved = (RetrievedChunk(chunk=chunk(2, "The figure was 123456.", (3,)), score=1.0, rank=1),)
+    retrieved = (
+        RetrievedChunk(
+            chunk=chunk(2, "The figure was 123456.", (3,)), score=1.0, rank=1
+        ),
+    )
     metadata = {"pipeline": "test", "verification_status": status}
     if stages:
-        metadata["stages"] = ["retrieval", "context-selection", "generation", "verification"]
+        metadata["stages"] = [
+            "retrieval",
+            "context-selection",
+            "generation",
+            "verification",
+        ]
     if draft is not None:
         metadata["draft_answer"] = draft
     cited = answer != ABSTENTION_SENTENCE
@@ -630,8 +813,14 @@ def verified_result(answer, draft=None, status=VERIFICATION_FAILED, stages=True)
     return RAGResult(
         question="What was the figure?",
         answer=answer,
-        citations=(Citation("C1", 1, retrieved[0].chunk_id, "doc", (3,)),) if cited else (),
-        evidence=(EvidenceItem(number=1, text="The figure was 123456.", retrieved=retrieved[0]),),
+        citations=(Citation("C1", 1, retrieved[0].chunk_id, "doc", (3,)),)
+        if cited
+        else (),
+        evidence=(
+            EvidenceItem(
+                number=1, text="The figure was 123456.", retrieved=retrieved[0]
+            ),
+        ),
         retrieved=retrieved,
         abstained=not cited,
         metadata=metadata,
@@ -650,11 +839,18 @@ class TestVerificationErrorCategory:
         assert run.score.error_category != VERIFICATION_FAILURE
 
     def test_a_correct_draft_the_verifier_refused_is_verification_not_abstention(self):
-        result = verified_result(ABSTENTION_SENTENCE, draft="The figure was 123456. [C1]")
+        result = verified_result(
+            ABSTENTION_SENTENCE, draft="The figure was 123456. [C1]"
+        )
         run = score_result(question_on((3,)), result, system="test")
         assert run.score.error_category == VERIFICATION_FAILURE
-        without = verified_result(ABSTENTION_SENTENCE, draft="The figure was 123456. [C1]", stages=False)
-        assert score_result(question_on((3,)), without, system="test").score.error_category == ABSTENTION_FAILURE
+        without = verified_result(
+            ABSTENTION_SENTENCE, draft="The figure was 123456. [C1]", stages=False
+        )
+        assert (
+            score_result(question_on((3,)), without, system="test").score.error_category
+            == ABSTENTION_FAILURE
+        )
 
     def test_a_wrong_draft_the_verifier_refused_is_still_abstention(self):
         result = verified_result(ABSTENTION_SENTENCE, draft="The figure was 7. [C1]")
@@ -663,13 +859,18 @@ class TestVerificationErrorCategory:
 
     def test_a_verifier_refusing_an_unanswerable_question_is_not_a_failure(self):
         question = dataclasses.replace(
-            question_on(()), question_type="unanswerable", answer=None, evidence_pages=()
+            question_on(()),
+            question_type="unanswerable",
+            answer=None,
+            evidence_pages=(),
         )
         result = verified_result(ABSTENTION_SENTENCE, draft="The figure was 7. [C1]")
         run = score_result(question, result, system="test")
         assert not run.score.failed
 
-    def test_end_to_end_a_rejected_correct_draft(self, offline_config, structured_pdf_path):
+    def test_end_to_end_a_rejected_correct_draft(
+        self, offline_config, structured_pdf_path
+    ):
         """A real AgenticRAGPipeline whose verifier rejects everything, on a
         question whose reference is its own first draft -- so the draft is
         correct by construction and the verifier is what made it fail."""
@@ -685,25 +886,40 @@ class TestVerificationErrorCategory:
         assert run.score.error_category == VERIFICATION_FAILURE
         assert run.record["verification_status"] == VERIFICATION_FAILED
 
-    @pytest.mark.parametrize("verifier", [Raising(), LLMVerifier(Canned("unreadable verdict"))])
-    def test_unavailable_verifier_refuses(self, offline_config, structured_pdf_path, verifier):
-        pipeline = indexed(agentic_config(offline_config), structured_pdf_path, verifier=verifier)
+    @pytest.mark.parametrize(
+        "verifier", [Raising(), LLMVerifier(Canned("unreadable verdict"))]
+    )
+    def test_unavailable_verifier_refuses(
+        self, offline_config, structured_pdf_path, verifier
+    ):
+        pipeline = indexed(
+            agentic_config(offline_config), structured_pdf_path, verifier=verifier
+        )
         text = "What recall did the hybrid system achieve?"
         result = pipeline.ask(text)
         assert result.metadata["verification_status"] == VERIFICATION_UNAVAILABLE
         assert result.answer == ABSTENTION_SENTENCE and not result.citations
-        assert result.abstained and result.metadata["abstention_reason"] == "verification_unavailable"
+        assert (
+            result.abstained
+            and result.metadata["abstention_reason"] == "verification_unavailable"
+        )
         assert "draft_answer" not in result.metadata
         assert result.metadata["agent_trace"]["draft_answer"] is None
 
-    def test_unavailable_verifier_can_label_the_answer(self, offline_config, structured_pdf_path):
-        config = agentic_config(offline_config, on_verifier_unavailable="mark_unverified")
+    def test_unavailable_verifier_can_label_the_answer(
+        self, offline_config, structured_pdf_path
+    ):
+        config = agentic_config(
+            offline_config, on_verifier_unavailable="mark_unverified"
+        )
         pipeline = indexed(config, structured_pdf_path, verifier=Raising())
         text = "What recall did the hybrid system achieve?"
         result = pipeline.ask(text)
         assert result.answer.startswith("Unverified answer: ") and not result.abstained
         pages = tuple(sorted({p for c in result.citations for p in c.pages}))
-        question = dataclasses.replace(question_on(pages, answer=result.answer), question=text)
+        question = dataclasses.replace(
+            question_on(pages, answer=result.answer), question=text
+        )
         run = score_result(question, result, system=pipeline.name)
         assert run.record["verification_status"] == VERIFICATION_UNAVAILABLE
         assert run.score.error_category == VERIFICATION_FAILURE
@@ -720,7 +936,9 @@ def agentic_run(tmp_path_factory):
         pytest.skip("benchmark/questions.json is not present")
     out = tmp_path_factory.mktemp("agentic")
     run = run_benchmark_cli(
-        questions_path=BENCHMARK, documents_dir=DOCUMENTS, out_dir=out,
+        questions_path=BENCHMARK,
+        documents_dir=DOCUMENTS,
+        out_dir=out,
         config=agentic_config(RAGConfig.offline()),
     )
     return run, out
@@ -730,31 +948,59 @@ class TestFullAgenticSmokeRun:
     def test_every_question_is_answered_traced_and_bounded(self, agentic_run):
         run, _ = agentic_run
         assert run.system == "agentic"
-        assert {s.question_id for s in run.scores} == {q.id for q in load_questions(BENCHMARK)}
+        assert {s.question_id for s in run.scores} == {
+            q.id for q in load_questions(BENCHMARK)
+        }
         for score, record in zip(run.scores, run.records):
             assert score.error is None, f"{score.question_id}: {score.error}"
             assert (score.error_category in ERROR_CATEGORIES) == score.failed
             trace = record["agent_trace"]
-            assert 1 <= record["retrieval_iterations"] <= trace["bounds"]["max_retrieval_iterations"] == 2
+            assert (
+                1
+                <= record["retrieval_iterations"]
+                <= trace["bounds"]["max_retrieval_iterations"]
+                == 2
+            )
             assert trace["rounds"] and trace["final"]["answer"] == record["answer"]
-            assert record["verification_status"] != VERIFICATION_PASSED or STAGE_VERIFICATION in record["stages"]
+            assert (
+                record["verification_status"] != VERIFICATION_PASSED
+                or STAGE_VERIFICATION in record["stages"]
+            )
 
     def test_the_summary_carries_the_section_28_figures(self, agentic_run):
         run, out = agentic_run
-        summary = json.loads((out / "results.json").read_text(encoding="utf-8"))["summary"]
+        summary = json.loads((out / "results.json").read_text(encoding="utf-8"))[
+            "summary"
+        ]
         assert summary["n_reporting_model_calls"] == 76
         assert summary["retrieval_iterations_mean"] >= 1.0
-        assert summary["llm_decisions_total"] == 0 and summary["llm_parse_failure_rate"] is None
+        assert (
+            summary["llm_decisions_total"] == 0
+            and summary["llm_parse_failure_rate"] is None
+        )
         config = json.loads((out / "config.json").read_text(encoding="utf-8"))
-        assert config["max_retrieval_iterations"] == 2 and config["planner"] == RULE_PLANNER
+        assert (
+            config["max_retrieval_iterations"] == 2
+            and config["planner"] == RULE_PLANNER
+        )
 
     def test_new_metric_vectors_reproduce_the_fresh_summary(self, agentic_run):
         _, out = agentic_run
-        summary = json.loads((out / "results.json").read_text(encoding="utf-8"))["summary"]
-        vectors = per_question_vectors(json.loads((out / "per_question.json").read_text(encoding="utf-8")))
+        summary = json.loads((out / "results.json").read_text(encoding="utf-8"))[
+            "summary"
+        ]
+        vectors = per_question_vectors(
+            json.loads((out / "per_question.json").read_text(encoding="utf-8"))
+        )
         for spec in METRICS:
             if spec.name == "latency_s" or not vectors[spec.name]:
                 continue
             values = list(vectors[spec.name].values())
-            assert sum(values) / len(values) == pytest.approx(summary[spec.name], abs=5e-5), spec.name
-        assert len(vectors["accuracy_multi_hop_comparison"]) == summary["n_multi_hop_comparison"] == 15
+            assert sum(values) / len(values) == pytest.approx(
+                summary[spec.name], abs=5e-5
+            ), spec.name
+        assert (
+            len(vectors["accuracy_multi_hop_comparison"])
+            == summary["n_multi_hop_comparison"]
+            == 15
+        )

@@ -4078,3 +4078,44 @@ The two-user CPU Compose run recorded 24 requests and four cited answers with
 zero failures. Repeated questions may use the answer cache. These counts verify
 the workflow on offline stand-ins.
 [Load test instructions](DEPLOY.md#run-a-small-load-test)
+
+## DD-094. Check cited passages before accepting an adaptive draft
+
+The adaptive first pass can cite a true statement that answers a different
+question. In bug #14 the verifier accepted a statement about a current
+employer when the question asked about the previous employer.
+
+When the evidence controller is enabled, check the original question
+against the text in the draft's resolved citations. Reuse the rule-based
+term and number coverage checks and the existing threshold. If the cited
+text falls short, give the existing agentic loop its opportunity to retrieve
+stronger evidence or refuse. The check runs locally and keeps the verifier
+call budget available for drafts that pass. The deterministic table calculator
+already checks the question against its cited cells.
+
+Compare the existing and guarded adaptive paths on the same offline dev
+questions. The regression should refuse q057 and retain answers that the
+existing path got right. Report per-question changes and paired intervals
+for the dev run. The production default still follows DD-084.
+
+### Offline dev check
+
+Both runs answered the same 33 dev questions with the hashing embedder,
+term-overlap reranker, scripted generator, and rule-based agents. Both
+runs finished without per-question execution errors. q057 changed from a
+cited answer about the current employer to a refusal. The only other
+answer change was q061, where a wrong answer became a refusal. All seven
+previously correct answers stayed correct. The first pass handled 22
+questions after the change, down from 27.
+
+| Metric | Pairs | Before | With cited evidence check | Paired change [95% CI] |
+| --- | ---: | ---: | ---: | ---: |
+| Overall accuracy | 33 | 7/33 | 8/33 | +0.030 [0.000, +0.091] |
+| False answers on unanswerable questions | 3 | 3/3 | 2/3 | −0.333 [−1.000, 0.000] |
+| Refusals on answerable questions | 30 | 4/30 | 5/30 | +0.033 [0.000, +0.100] |
+| Token faithfulness | 33 | 0.879 | 0.818 | −0.061 [−0.152, 0.000] |
+| Mean generation calls | 33 | 1.061 | 1.152 | +0.091 [0.000, +0.182] |
+
+The paired bootstrap used 2,000 samples with seed 42. Each interval includes
+zero. The coverage rule is lexical, so paraphrased evidence can send a draft
+to the agentic loop. Adaptive remains opt-in.
