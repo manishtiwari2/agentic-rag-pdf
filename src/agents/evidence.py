@@ -118,7 +118,18 @@ class RuleBasedEvidenceController:
         context: Sequence[RetrievedChunk],
         can_retrieve_again: bool,
     ) -> EvidenceDecision:
-        text = "\n".join(item.chunk.text for item in context)
+        return self.assess_passages(
+            question, queries, [item.chunk.text for item in context], can_retrieve_again
+        )
+
+    def assess_passages(
+        self,
+        question: str,
+        queries: Sequence[str],
+        passages: Sequence[str],
+        can_retrieve_again: bool,
+    ) -> EvidenceDecision:
+        text = "\n".join(passages)
         present = stems(text)
         coverage: dict[str, float] = {}
         missing: dict[str, list[str]] = {}
@@ -135,8 +146,8 @@ class RuleBasedEvidenceController:
 
         threshold = self.config.sufficiency_threshold
         short = [q for q, c in coverage.items() if c < threshold]
-        sufficient = bool(context) and not short and not missing_numbers
-        if not context:
+        sufficient = bool(passages) and not short and not missing_numbers
+        if not passages:
             reason = "no context was retrieved"
         elif sufficient:
             reason = f"every query has coverage >= {threshold} and every question number is present"
@@ -153,7 +164,7 @@ class RuleBasedEvidenceController:
             reason = "; ".join(parts)
         return EvidenceDecision(
             sufficient=sufficient,
-            confidence=min(coverage.values()) if coverage and context else 0.0,
+            confidence=min(coverage.values()) if coverage and passages else 0.0,
             reason=reason,
             next_action=_propose(sufficient, can_retrieve_again),
             coverage=coverage,

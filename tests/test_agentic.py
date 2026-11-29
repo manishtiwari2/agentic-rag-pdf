@@ -279,6 +279,67 @@ class TestAdaptive:
             and _probe(Exploding(), self.QUESTION, result) == result.ranking[:10]
         )
 
+    @pytest.mark.parametrize("case", ["supported", "missing_history", "wrong_citation"])
+    def test_first_pass_checks_the_question_against_cited_passages(
+        self, offline_config, structured_pdf_path, monkeypatch, case
+    ):
+        question = (
+            "What employer or role did Riley hold immediately before joining Northstar?"
+        )
+        current = "Riley's current employer is Northstar."
+        past = "Before joining Northstar, Riley's previous employer was Willow Labs and the role was analyst."
+        evidence = {
+            "supported": items(past),
+            "missing_history": items(current),
+            "wrong_citation": items(current, past),
+        }[case]
+        evidence = [dataclasses.replace(hit, reranker_score=1.0) for hit in evidence]
+        drafts = iter(
+            [f"{past} [C1]"]
+            if case == "supported"
+            else [f"{current} [C1]", f"{past} [C2]"]
+        )
+
+        class Backend(Canned):
+            def generate(self, system_prompt, user_prompt):
+                self.calls += 1
+                return next(drafts)
+
+        config = self.config(offline_config)
+        config = dataclasses.replace(
+            config,
+            agents=dataclasses.replace(
+                config.agents,
+                evidence_controller_enabled=True,
+                refinement_enabled=False,
+            ),
+        )
+        backend = Backend("")
+        pipeline = AdaptiveRAGPipeline(config, backend=backend)
+        pipeline.index(structured_pdf_path)
+        monkeypatch.setattr(
+            pipeline, "_pools", lambda _: (evidence, evidence, evidence, {})
+        )
+
+        result = pipeline.ask(question)
+
+        if case == "supported":
+            assert result.metadata["adaptive_path"] == "first_pass"
+            assert not result.abstained and backend.calls == 1
+            return
+        assert result.metadata["adaptive_path"] == "agentic"
+        assert result.metadata["adaptive_reason"] == "evidence_insufficient"
+        assert (
+            result.metadata["adaptive_first_pass"]["verification_status"]
+            == VERIFICATION_NOT_RUN
+        )
+        if case == "missing_history":
+            assert result.answer == ABSTENTION_SENTENCE and not result.citations
+            assert backend.calls == 1
+        else:
+            assert not result.abstained and "Willow Labs" in result.answer
+            assert result.cited_pages == (2,) and backend.calls == 2
+
     def test_adaptive_refuses_when_both_verifications_are_unavailable(
         self, offline_config, structured_pdf_path
     ):

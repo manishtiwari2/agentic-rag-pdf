@@ -47,6 +47,7 @@ from .agents.evidence import (
     ANSWER,
     RETRIEVE_AGAIN,
     EvidenceController,
+    RuleBasedEvidenceController,
     build_evidence_controller,
 )
 from .agents.planner import Planner, build_planner
@@ -1137,8 +1138,11 @@ class AgenticRAGPipeline(HybridRAGPipeline):
             evidence = tuple(evidence_source)  # type: ignore[arg-type]
         else:
             evidence = tuple(
-                build_evidence(list(evidence_source), self.config.generation)
-            )  # type: ignore[arg-type]
+                build_evidence(
+                    list(evidence_source),  # type: ignore[arg-type]
+                    self.config.generation,
+                )
+            )
         return GeneratedAnswer(
             answer=ABSTENTION_SENTENCE,
             raw_answer=ABSTENTION_SENTENCE,
@@ -1292,8 +1296,26 @@ class AdaptiveRAGPipeline(AgenticRAGPipeline):
         stages = list(self.stages)
         draft = self._generate(question, context, state)
         if not draft.abstained and draft.citations:
-            stages.append(STAGE_VERIFICATION)
-            state.verification_status = self._verify_once(question, draft, state).status
+            if self.evidence_controller is not None and draft.calculation is None:
+                cited = {citation.evidence_number for citation in draft.citations}
+                passages = [
+                    item.text for item in draft.evidence if item.number in cited
+                ]
+                decision = RuleBasedEvidenceController(
+                    self.config.agents
+                ).assess_passages(
+                    question, [question], passages, can_retrieve_again=True
+                )
+                state.rounds[0].evidence_decision = decision.to_record()
+                state.evidence_status = (
+                    "sufficient" if decision.sufficient else "insufficient"
+                )
+                stages.append(STAGE_EVIDENCE_ASSESSMENT)
+            if state.evidence_status != "insufficient":
+                stages.append(STAGE_VERIFICATION)
+                state.verification_status = self._verify_once(
+                    question, draft, state
+                ).status
 
         conflict = draft.metadata.get("conflict_policy") == POLICY_REFUSED
         accepted = state.verification_status == VERIFICATION_PASSED
@@ -1320,6 +1342,8 @@ class AdaptiveRAGPipeline(AgenticRAGPipeline):
             reason = draft.abstention_reason
         elif not draft.citations:
             reason = "uncited"
+        elif state.evidence_status == "insufficient":
+            reason = "evidence_insufficient"
         else:
             reason = f"verification_{state.verification_status}"
         fallback_started = time.perf_counter()
@@ -1330,6 +1354,7 @@ class AdaptiveRAGPipeline(AgenticRAGPipeline):
             adaptive_reason=reason,
             adaptive_first_pass={
                 "verification_status": state.verification_status,
+                "evidence_decision": state.rounds[0].evidence_decision,
                 "model_calls": state.total_model_calls,
                 "reranker_calls": state.reranker_calls,
             },
