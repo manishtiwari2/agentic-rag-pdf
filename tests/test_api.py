@@ -1,8 +1,9 @@
 """Integration tests against disposable PostgreSQL and Redis instances."""
 
+# ruff: noqa: E402
+
 import asyncio
 import json
-import os
 import socket
 from dataclasses import replace
 from types import SimpleNamespace
@@ -10,10 +11,10 @@ from uuid import UUID, uuid4
 
 import pytest
 
-DATABASE_URL = os.environ.get("RAG_TEST_DATABASE_URL")
-REDIS_URL = os.environ.get("RAG_TEST_REDIS_URL")
-if not DATABASE_URL or not REDIS_URL:
-    pytest.skip("set both RAG_TEST_DATABASE_URL and RAG_TEST_REDIS_URL", allow_module_level=True)
+# Keep the base test install usable without the api and postgres extras.
+pytest.importorskip("arq")
+pytest.importorskip("fastapi")
+pytest.importorskip("sqlalchemy")
 
 import httpx
 from arq.worker import Worker
@@ -36,7 +37,6 @@ from src.generation.prompts import ABSTENTION_SENTENCE
 from src.storage.schema import users
 
 from . import pdf_fixtures
-from .test_postgres_library import engine
 
 PASSWORD = "a strong test password"
 PDF = pdf_fixtures.structured_pdf()
@@ -44,18 +44,21 @@ QUESTION = "What recall did the hybrid system achieve?"
 
 
 @pytest.fixture
-def settings(engine, monkeypatch):
+def settings(engine, redis_url, monkeypatch):
     db_url = engine.url.render_as_string(hide_password=False)
     monkeypatch.setenv("DATABASE_URL", db_url)
-    monkeypatch.setenv("REDIS_URL", REDIS_URL)
+    monkeypatch.setenv("REDIS_URL", redis_url)
     monkeypatch.setenv("RAG_CODE_VERSION", "api-tests")
     monkeypatch.setenv("RAG_OFFLINE", "1")
-    return Settings(db_url, REDIS_URL, "api-tests", offline=True, daily_questions=1)
+    return Settings(db_url, redis_url, "api-tests", offline=True, daily_questions=1)
 
 
 def client(settings, engine=None):
-    return TestClient(create_app(settings, engine=engine), base_url="https://testserver",
-                      client=(f"2001:db8::{uuid4().hex[:4]}", 50000))
+    return TestClient(
+        create_app(settings, engine=engine),
+        base_url="https://testserver",
+        client=(f"2001:db8::{uuid4().hex[:4]}", 50000),
+    )
 
 
 def sign_in(browser):
@@ -67,20 +70,35 @@ def sign_in(browser):
     assert result.json()["role"] == "user"
     cookies = result.headers.get_list("set-cookie")
     session = next(cookie for cookie in cookies if cookie.startswith(SESSION_COOKIE))
-    assert all(attribute in session.lower() for attribute in ("httponly", "secure", "samesite=lax", "path=/"))
+    assert all(
+        attribute in session.lower()
+        for attribute in ("httponly", "secure", "samesite=lax", "path=/")
+    )
     return {"X-CSRF-Token": result.json()["csrf_token"]}
 
 
 def upload(browser, csrf, *, data=PDF, **params):
-    return browser.post("/documents", params={"filename": "report.pdf", **params}, content=data,
-                        headers={**csrf, "Content-Type": "application/pdf"})
+    return browser.post(
+        "/documents",
+        params={"filename": "report.pdf", **params},
+        content=data,
+        headers={**csrf, "Content-Type": "application/pdf"},
+    )
 
 
-async def finish_jobs():
+async def finish_jobs(redis_url):
     worker = Worker(
-        [ingest], redis_settings=RedisSettings.from_dsn(REDIS_URL), queue_name=QUEUE, burst=True,
-        handle_signals=False, on_startup=startup, on_shutdown=shutdown, max_jobs=1,
-        keep_result=0, job_serializer=serialize_job, job_deserializer=deserialize_job,
+        [ingest],
+        redis_settings=RedisSettings.from_dsn(redis_url),
+        queue_name=QUEUE,
+        burst=True,
+        handle_signals=False,
+        on_startup=startup,
+        on_shutdown=shutdown,
+        max_jobs=1,
+        keep_result=0,
+        job_serializer=serialize_job,
+        job_deserializer=deserialize_job,
     )
     try:
         await worker.async_run()
@@ -91,10 +109,13 @@ async def finish_jobs():
 
 
 def question_events(response):
-    assert response.status_code == 200 and response.headers["content-type"].startswith("text/event-stream")
+    assert response.status_code == 200 and response.headers["content-type"].startswith(
+        "text/event-stream"
+    )
     return [
         (event.removeprefix("event: "), json.loads(data.removeprefix("data: ")))
-        for block in response.text.strip().split("\n\n") if block.startswith("event: ")
+        for block in response.text.strip().split("\n\n")
+        if block.startswith("event: ")
         for event, data in [block.split("\n", 1)]
     ]
 
@@ -105,21 +126,29 @@ def test_upload_answer_history_and_cross_user_denials(settings, engine):
         first = upload(alice, alice_token, version="2025-02 approved")
         assert first.status_code == 202, first.text
         job = first.json()["job_id"]
-        assert upload(alice, alice_token, version="2025-02 approved").json()["job_id"] == job
+        assert (
+            upload(alice, alice_token, version="2025-02 approved").json()["job_id"]
+            == job
+        )
         assert alice.get(f"/jobs/{job}").json()["status"] == "queued"
         assert bob.get(f"/jobs/{job}").status_code == 404
-        asyncio.run(finish_jobs())
+        asyncio.run(finish_jobs(settings.redis_url))
 
         completed = alice.get(f"/jobs/{job}").json()
         assert completed["status"] == "succeeded", completed
         document, version = completed["document_id"], completed["result_version_id"]
         assert alice.get("/documents").json()[0]["id"] == document
-        assert alice.get(f"/documents/{document}/versions").json()[0]["version"]["date"] == "2025-02"
+        assert (
+            alice.get(f"/documents/{document}/versions").json()[0]["version"]["date"]
+            == "2025-02"
+        )
         pdf_url = f"/documents/{document}/versions/{version}/pdf"
         assert alice.get(pdf_url).content == PDF
         assert bob.get("/documents").json() == []
         assert bob.get(pdf_url).status_code == 404
-        assert bob.delete(f"/documents/{document}", headers=bob_token).status_code == 404
+        assert (
+            bob.delete(f"/documents/{document}", headers=bob_token).status_code == 404
+        )
         assert upload(bob, bob_token, document_id=document).status_code == 404
 
         payload = {"question": QUESTION, "version_ids": [version]}
@@ -129,10 +158,15 @@ def test_upload_answer_history_and_cross_user_denials(settings, engine):
         events = question_events(response)
         assert events[0][0] == "start" and events[-1][0] == "answer"
         final = events[-1][1]
-        assert len(events[1:-1]) > 1 and all(kind == "token" for kind, _ in events[1:-1])
+        assert len(events[1:-1]) > 1 and all(
+            kind == "token" for kind, _ in events[1:-1]
+        )
         assert "".join(data["text"] for _, data in events[1:-1]) == final["answer"]
         assert final["citations"] and not final["abstained"]
-        assert all(citation["document_id"] == version and citation["pages"] for citation in final["citations"])
+        assert all(
+            citation["document_id"] == version and citation["pages"]
+            for citation in final["citations"]
+        )
         chat = final["chat_id"]
         assert alice.get("/chats").json()[0]["id"] == chat
         history = alice.get(f"/chats/{chat}/messages").json()
@@ -140,13 +174,22 @@ def test_upload_answer_history_and_cross_user_denials(settings, engine):
         assert history[-1]["citations"] == final["citations"]
         assert bob.get(f"/chats/{chat}/messages").status_code == 404
         limited = alice.post("/ask", headers=alice_token, json=payload)
-        assert limited.status_code == 429 and limited.json()["error"]["code"] == "daily_quota"
-        assert alice.delete(f"/documents/{document}", headers=alice_token).status_code == 204
+        assert (
+            limited.status_code == 429
+            and limited.json()["error"]["code"] == "daily_quota"
+        )
+        assert (
+            alice.delete(f"/documents/{document}", headers=alice_token).status_code
+            == 204
+        )
         assert alice.get(pdf_url).status_code == 404
-        bad = alice.post("/documents?filename=broken.pdf", headers={**alice_token, "Content-Type": "application/pdf"},
-                         content=b"%PDF-1.7\nbroken")
+        bad = alice.post(
+            "/documents?filename=broken.pdf",
+            headers={**alice_token, "Content-Type": "application/pdf"},
+            content=b"%PDF-1.7\nbroken",
+        )
         assert bad.status_code == 202
-        asyncio.run(finish_jobs())
+        asyncio.run(finish_jobs(settings.redis_url))
         failed = alice.get(f"/jobs/{bad.json()['job_id']}").json()
         assert failed["status"] == "failed" and failed["error_code"] == "invalid_pdf"
 
@@ -157,7 +200,7 @@ def test_answer_cache_isolated_and_invalidated_at_commit(settings, engine, monke
         a_token, b_token = sign_in(alice), sign_in(bob)
         a_job = upload(alice, a_token).json()["job_id"]
         b_job = upload(bob, b_token).json()["job_id"]
-        asyncio.run(finish_jobs())
+        asyncio.run(finish_jobs(settings.redis_url))
         a_version = alice.get(f"/jobs/{a_job}").json()["result_version_id"]
         b_version = bob.get(f"/jobs/{b_job}").json()["result_version_id"]
         state = alice.app.state
@@ -171,9 +214,17 @@ def test_answer_cache_isolated_and_invalidated_at_commit(settings, engine, monke
         monkeypatch.setattr(state.library, "ask", counted)
 
         def ask(browser, token, version, *, chat_id=None):
-            events = question_events(browser.post("/ask", headers=token, json={
-                "question": QUESTION, "version_ids": [version], "chat_id": chat_id,
-            }))
+            events = question_events(
+                browser.post(
+                    "/ask",
+                    headers=token,
+                    json={
+                        "question": QUESTION,
+                        "version_ids": [version],
+                        "chat_id": chat_id,
+                    },
+                )
+            )
             assert events[-1][0] == "answer"
             return events[-1][1]
 
@@ -181,21 +232,38 @@ def test_answer_cache_isolated_and_invalidated_at_commit(settings, engine, monke
         cached = ask(alice, a_token, a_version)
         assert len(calls) == 1 and original["chat_id"] != cached["chat_id"]
         assert original["citations"] == cached["citations"]
-        assert alice.get(f"/chats/{cached['chat_id']}/messages").json()[-1]["content"] == cached["answer"]
-        assert alice.post("/ask", headers=a_token, json={"question": QUESTION, "version_ids": [b_version]}).status_code == 404
+        assert (
+            alice.get(f"/chats/{cached['chat_id']}/messages").json()[-1]["content"]
+            == cached["answer"]
+        )
+        assert (
+            alice.post(
+                "/ask",
+                headers=a_token,
+                json={"question": QUESTION, "version_ids": [b_version]},
+            ).status_code
+            == 404
+        )
         assert ask(bob, b_token, b_version)["citations"][0]["document_id"] == b_version
         assert ask(alice, a_token, a_version, chat_id=original["chat_id"])["citations"]
         assert len(calls) == 2 and calls[-1]
 
-        new_job = upload(alice, a_token, data=PDF + b"\n% different source", filename="second.pdf").json()["job_id"]
+        new_job = upload(
+            alice, a_token, data=PDF + b"\n% different source", filename="second.pdf"
+        ).json()["job_id"]
         ask(alice, a_token, a_version)
         assert len(calls) == 2
-        asyncio.run(finish_jobs())
+        asyncio.run(finish_jobs(settings.redis_url))
         added = alice.get(f"/jobs/{new_job}").json()
         assert added["status"] == "succeeded"
         ask(alice, a_token, a_version)
         assert len(calls) == 3
-        assert alice.delete(f"/documents/{added['document_id']}", headers=a_token).status_code == 204
+        assert (
+            alice.delete(
+                f"/documents/{added['document_id']}", headers=a_token
+            ).status_code
+            == 204
+        )
         ask(alice, a_token, a_version)
         assert len(calls) == 4
 
@@ -226,7 +294,7 @@ def test_deleted_source_is_never_streamed_or_saved(settings, engine, monkeypatch
     with client(settings, engine) as browser:
         token = sign_in(browser)
         job = upload(browser, token).json()["job_id"]
-        asyncio.run(finish_jobs())
+        asyncio.run(finish_jobs(settings.redis_url))
         stored = browser.get(f"/jobs/{job}").json()
         library = browser.app.state.library
         ask = library.ask
@@ -237,9 +305,16 @@ def test_deleted_source_is_never_streamed_or_saved(settings, engine, monkeypatch
             return result
 
         monkeypatch.setattr(library, "ask", delete_before_release)
-        events = question_events(browser.post("/ask", headers=token, json={
-            "question": QUESTION, "version_ids": [stored["result_version_id"]],
-        }))
+        events = question_events(
+            browser.post(
+                "/ask",
+                headers=token,
+                json={
+                    "question": QUESTION,
+                    "version_ids": [stored["result_version_id"]],
+                },
+            )
+        )
         assert [kind for kind, _ in events] == ["start", "error"]
         assert events[-1][1]["error"]["code"] == "not_found"
         assert browser.get("/chats").json() == []
@@ -249,46 +324,96 @@ def test_csrf_origin_password_hash_and_session_revocation(settings, engine):
     settings = replace(settings, cors_origins=("https://frontend.example",))
     with client(settings, engine) as browser:
         assert browser.get("/auth/me").status_code == 401
-        denied = browser.post("/auth/login", headers={"Origin": "https://foreign.example"}, json={})
+        denied = browser.post(
+            "/auth/login", headers={"Origin": "https://foreign.example"}, json={}
+        )
         assert denied.status_code == 403
         csrf = sign_in(browser)
         user = browser.get("/auth/me").json()
         with engine.connect() as conn:
-            stored = conn.scalar(select(users.c.password_hash).where(users.c.id == user["user_id"]))
+            stored = conn.scalar(
+                select(users.c.password_hash).where(users.c.id == user["user_id"])
+            )
         assert stored.startswith("$argon2id$")
-        assert "Invalid email or password." in browser.post(
-            "/auth/login", json={"email": f"{uuid4().hex}@example.test", "password": PASSWORD},
-        ).text
+        assert (
+            "Invalid email or password."
+            in browser.post(
+                "/auth/login",
+                json={"email": f"{uuid4().hex}@example.test", "password": PASSWORD},
+            ).text
+        )
         assert browser.post("/auth/logout").status_code == 403
-        assert browser.post("/auth/logout", headers={"X-CSRF-Token": "wrong"}).status_code == 403
+        assert (
+            browser.post("/auth/logout", headers={"X-CSRF-Token": "wrong"}).status_code
+            == 403
+        )
         original = browser.cookies.get(SESSION_COOKIE)
         assert browser.post("/auth/logout", headers=csrf).status_code == 204
-        assert browser.get("/auth/me", headers={"Cookie": f"{SESSION_COOKIE}={original}"}).status_code == 401
+        assert (
+            browser.get(
+                "/auth/me", headers={"Cookie": f"{SESSION_COOKIE}={original}"}
+            ).status_code
+            == 401
+        )
 
-        preflight = browser.options("/auth/login", headers={
-            "Origin": "https://frontend.example", "Access-Control-Request-Method": "POST",
-        })
-        assert preflight.headers["access-control-allow-origin"] == "https://frontend.example"
-        rejected = browser.options("/auth/login", headers={
-            "Origin": "https://foreign.example", "Access-Control-Request-Method": "POST",
-        })
-        assert rejected.status_code == 400 and rejected.json()["error"]["code"] == "cors_denied"
+        preflight = browser.options(
+            "/auth/login",
+            headers={
+                "Origin": "https://frontend.example",
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+        assert (
+            preflight.headers["access-control-allow-origin"]
+            == "https://frontend.example"
+        )
+        rejected = browser.options(
+            "/auth/login",
+            headers={
+                "Origin": "https://foreign.example",
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+        assert (
+            rejected.status_code == 400
+            and rejected.json()["error"]["code"] == "cors_denied"
+        )
         assert browser.get("/health").status_code == 200
-        assert browser.get("/ready").json()["checks"] == {"database": True, "redis": True, "llm": True}
+        assert browser.get("/ready").json()["checks"] == {
+            "database": True,
+            "redis": True,
+            "llm": True,
+        }
         assert "rag_http_requests_total" in browser.get("/metrics").text
 
 
 def test_upload_quotas_types_and_question_length(settings, engine):
-    with client(replace(settings, storage_bytes=len(PDF) - 1, max_question_chars=10), engine) as browser:
+    with client(
+        replace(settings, storage_bytes=len(PDF) - 1, max_question_chars=10), engine
+    ) as browser:
         csrf = sign_in(browser)
         assert upload(browser, csrf).json()["error"]["code"] == "storage_quota"
-        assert browser.post("/documents?filename=junk.pdf", headers=csrf, content=PDF).status_code == 415
-        invalid = browser.post("/documents?filename=junk.pdf", content=b"not a PDF",
-                               headers={**csrf, "Content-Type": "application/pdf"})
-        assert invalid.status_code == 422 and invalid.json()["error"]["code"] == "invalid_pdf"
+        assert (
+            browser.post(
+                "/documents?filename=junk.pdf", headers=csrf, content=PDF
+            ).status_code
+            == 415
+        )
+        invalid = browser.post(
+            "/documents?filename=junk.pdf",
+            content=b"not a PDF",
+            headers={**csrf, "Content-Type": "application/pdf"},
+        )
+        assert (
+            invalid.status_code == 422
+            and invalid.json()["error"]["code"] == "invalid_pdf"
+        )
         question = {"question": QUESTION, "version_ids": [str(uuid4())]}
         result = browser.post("/ask", headers=csrf, json=question)
-        assert result.status_code == 422 and result.json()["error"]["code"] == "invalid_question"
+        assert (
+            result.status_code == 422
+            and result.json()["error"]["code"] == "invalid_question"
+        )
 
 
 def test_login_rate_limit_counts_failed_attempts(settings, engine):
@@ -297,7 +422,10 @@ def test_login_rate_limit_counts_failed_attempts(settings, engine):
         for _ in range(8):
             assert browser.post("/auth/login", json=credentials).status_code == 401
         blocked = browser.post("/auth/login", json=credentials)
-        assert blocked.status_code == 429 and blocked.json()["error"]["code"] == "rate_limited"
+        assert (
+            blocked.status_code == 429
+            and blocked.json()["error"]["code"] == "rate_limited"
+        )
 
 
 def test_dead_database_has_clean_errors(settings):
@@ -307,8 +435,13 @@ def test_dead_database_has_clean_errors(settings):
         with client(replace(settings, database_url=url)) as browser:
             assert browser.get("/health").status_code == 200
             ready = browser.get("/ready")
-            assert ready.status_code == 503 and ready.json()["checks"]["database"] is False
-            response = browser.post("/auth/login", json={"email": f"{uuid4().hex}@example.test", "password": PASSWORD})
+            assert (
+                ready.status_code == 503 and ready.json()["checks"]["database"] is False
+            )
+            response = browser.post(
+                "/auth/login",
+                json={"email": f"{uuid4().hex}@example.test", "password": PASSWORD},
+            )
             assert response.status_code == 503
             error = response.json()["error"]
             assert error["code"] == "storage_unavailable"
@@ -321,16 +454,26 @@ def test_remote_backend_retries_transient_error():
 
     def handle(request):
         if request.url.path.endswith("/models"):
-            return httpx.Response(200, json={"data": [{"id": "local-model", "object": "model"}]})
+            return httpx.Response(
+                200, json={"data": [{"id": "local-model", "object": "model"}]}
+            )
         calls.append(json.loads(request.content))
         if len(calls) == 1:
             return httpx.Response(429, json={"error": {"message": "busy"}})
         return completion_stream()
 
-    backend = RemoteBackend(GenerationConfig(model_id="local-model", call_timeout_s=5), "http://model/v1", "local")
+    backend = RemoteBackend(
+        GenerationConfig(model_id="local-model", call_timeout_s=5),
+        "http://model/v1",
+        "local",
+    )
     backend.client.close()
-    with OpenAI(base_url="http://model/v1", api_key="local", max_retries=0,
-                http_client=httpx.Client(transport=httpx.MockTransport(handle))) as mock:
+    with OpenAI(
+        base_url="http://model/v1",
+        api_key="local",
+        max_retries=0,
+        http_client=httpx.Client(transport=httpx.MockTransport(handle)),
+    ) as mock:
         backend.client = mock
         assert backend.ready()
         assert backend.generate("system", "prompt") == "answer"
@@ -340,20 +483,41 @@ def test_remote_backend_retries_transient_error():
 
 def completion_stream(*, complete=True):
     frames = []
-    for text, finish in [("ans", None), ("wer", None), (None, "stop")][:3 if complete else 2]:
-        payload = {"id": "reply", "object": "chat.completion.chunk", "created": 1, "model": "local-model",
-                   "choices": [{"index": 0, "finish_reason": finish, "delta": {"content": text}}]}
+    for text, finish in [("ans", None), ("wer", None), (None, "stop")][
+        : 3 if complete else 2
+    ]:
+        payload = {
+            "id": "reply",
+            "object": "chat.completion.chunk",
+            "created": 1,
+            "model": "local-model",
+            "choices": [
+                {"index": 0, "finish_reason": finish, "delta": {"content": text}}
+            ],
+        }
         frames.append(f"data: {json.dumps(payload)}\n\n")
-    return httpx.Response(200, headers={"Content-Type": "text/event-stream"},
-                          text="".join(frames) + "data: [DONE]\n\n")
+    return httpx.Response(
+        200,
+        headers={"Content-Type": "text/event-stream"},
+        text="".join(frames) + "data: [DONE]\n\n",
+    )
 
 
 def test_remote_backend_never_returns_a_partial_answer():
-    backend = RemoteBackend(GenerationConfig(model_id="local-model"), "http://model/v1", "local")
+    backend = RemoteBackend(
+        GenerationConfig(model_id="local-model"), "http://model/v1", "local"
+    )
     backend.client.close()
-    with OpenAI(base_url="http://model/v1", api_key="local", max_retries=0, http_client=httpx.Client(
-        transport=httpx.MockTransport(lambda request: completion_stream(complete=False)),
-    )) as mock:
+    with OpenAI(
+        base_url="http://model/v1",
+        api_key="local",
+        max_retries=0,
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(
+                lambda request: completion_stream(complete=False)
+            ),
+        ),
+    ) as mock:
         backend.client = mock
         with pytest.raises(GenerationError, match="complete answer"):
             backend.generate("system", "prompt")
@@ -376,7 +540,9 @@ def test_worker_terminates_a_job_that_exceeds_its_deadline(monkeypatch):
         monkeypatch.setattr(ingestion_worker, "_run_job", stall)
         monkeypatch.setattr(ingestion_worker, "_stop", stop)
         uploads = SimpleNamespace(
-            claim=lambda *_: True, fail=lambda *args: failed.append(args), job_timeout_s=0.01,
+            claim=lambda *_: True,
+            fail=lambda *args: failed.append(args),
+            job_timeout_s=0.01,
         )
         ingester = ingestion_worker.IngestionProcess()
         ctx = {"uploads": uploads, "ingester": ingester}
@@ -402,13 +568,18 @@ def test_worker_reuses_one_ingester_for_two_uploads(settings, engine, monkeypatc
     with client(settings, engine) as alice, client(settings, engine) as bob:
         first = upload(alice, sign_in(alice))
         second = bob.post(
-            "/documents?filename=second.pdf", content=pdf_fixtures.hyphenation_pdf(),
+            "/documents?filename=second.pdf",
+            content=pdf_fixtures.hyphenation_pdf(),
             headers={**sign_in(bob), "Content-Type": "application/pdf"},
         )
         assert first.status_code == second.status_code == 202
-        asyncio.run(finish_jobs())
-        assert alice.get(f"/jobs/{first.json()['job_id']}").json()["status"] == "succeeded"
-        assert bob.get(f"/jobs/{second.json()['job_id']}").json()["status"] == "succeeded"
+        asyncio.run(finish_jobs(settings.redis_url))
+        assert (
+            alice.get(f"/jobs/{first.json()['job_id']}").json()["status"] == "succeeded"
+        )
+        assert (
+            bob.get(f"/jobs/{second.json()['job_id']}").json()["status"] == "succeeded"
+        )
         assert alice.get(f"/jobs/{second.json()['job_id']}").status_code == 404
         assert [doc["name"] for doc in alice.get("/documents").json()] == ["report.pdf"]
         assert [doc["name"] for doc in bob.get("/documents").json()] == ["second.pdf"]
@@ -430,38 +601,72 @@ def test_web_pages_use_saved_passages_and_escape_stored_content(settings, engine
         library = browser.get("/library")
         assert library.status_code == 200 and "Upload progress" in library.text
         assert "&lt;img src=x onerror=alert(1)&gt;.pdf" in library.text
-        assert dangerous not in library.text and dangerous not in other.get("/library").text
-        assert browser.get("/fragments/uploads", headers={"HX-Request": "true"}).status_code == 200
-        response = browser.post("/ask", headers=csrf, json={"question": QUESTION, "version_ids": [str(version.id)]})
-        answer = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")][-1]
+        assert (
+            dangerous not in library.text
+            and dangerous not in other.get("/library").text
+        )
+        assert (
+            browser.get(
+                "/fragments/uploads", headers={"HX-Request": "true"}
+            ).status_code
+            == 200
+        )
+        response = browser.post(
+            "/ask",
+            headers=csrf,
+            json={"question": QUESTION, "version_ids": [str(version.id)]},
+        )
+        answer = [
+            json.loads(line[6:])
+            for line in response.text.splitlines()
+            if line.startswith("data: ")
+        ][-1]
         citation = answer["citations"][0]
         page = citation["pages"][0]
         url = f"/citations/{version.id}/{citation['chunk_id']}/pages/{page}"
         viewer = browser.get(url)
         assert viewer.status_code == 200
         assert "with the cited text highlighted" in viewer.text
-        assert "data:image/png;base64," in viewer.text and f"#page={page}" in viewer.text
+        assert (
+            "data:image/png;base64," in viewer.text and f"#page={page}" in viewer.text
+        )
         assert other.get(url).status_code == 404
         assert browser.get(url.rsplit("/", 1)[0] + "/999").status_code == 404
-        assert browser.get(f"/citations/{version.id}/foreign/pages/{page}").status_code == 404
+        assert (
+            browser.get(f"/citations/{version.id}/foreign/pages/{page}").status_code
+            == 404
+        )
 
         chat_id = UUID(answer["chat_id"])
         browser.app.state.history.save(
-            owner, chat_id, "Another question", dangerous, [], version_ids=(version.id,), new=False,
+            owner,
+            chat_id,
+            "Another question",
+            dangerous,
+            [],
+            version_ids=(version.id,),
+            new=False,
         )
         saved = browser.get(f"/chat?chat_id={chat_id}")
-        assert "&lt;img src=x onerror=alert(1)&gt;" in saved.text and dangerous not in saved.text
+        assert (
+            "&lt;img src=x onerror=alert(1)&gt;" in saved.text
+            and dangerous not in saved.text
+        )
         assert f"Page {page}</a>" in saved.text
         assert other.get(f"/chat?chat_id={chat_id}").status_code == 404
 
 
-def test_configured_reranker_floor_applies_to_an_existing_index(settings, engine, monkeypatch):
+def test_configured_reranker_floor_applies_to_an_existing_index(
+    settings, engine, monkeypatch
+):
     with client(settings, engine) as browser:
         csrf = sign_in(browser)
         owner = UUID(browser.get("/auth/me").json()["user_id"])
         version = browser.app.state.library.ingest(owner, PDF, "report.pdf")
         question = {"question": QUESTION, "version_ids": [str(version.id)]}
-        first = question_events(browser.post("/ask", headers=csrf, json=question))[-1][1]
+        first = question_events(browser.post("/ask", headers=csrf, json=question))[-1][
+            1
+        ]
         assert first["citations"] and not first["abstained"]
 
         monkeypatch.setenv("RAG_RERANKER_MIN_SCORE", "2")
@@ -469,6 +674,10 @@ def test_configured_reranker_floor_applies_to_an_existing_index(settings, engine
             strict.cookies.update(browser.cookies)
             response = strict.post("/ask", headers=csrf, json=question)
             assert response.status_code == 200 and "event: answer" in response.text
-            reply = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")][-1]
+            reply = [
+                json.loads(line[6:])
+                for line in response.text.splitlines()
+                if line.startswith("data: ")
+            ][-1]
             assert reply["abstained"] and reply["answer"] == ABSTENTION_SENTENCE
             assert reply["citations"] == []

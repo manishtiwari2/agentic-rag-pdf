@@ -10,6 +10,10 @@ human-verified questions over 5 PDFs, dev/eval split), paired-bootstrap
 confidence intervals, a failure taxonomy, and a written decision (a "DD") for
 every judgment call, including the ones where the fancier component lost.
 
+The authenticated web workspace runs locally with Docker Compose. It saves PDFs,
+document versions, and chat history in PostgreSQL and opens citations to the
+source page and passage.
+
 > **Every number in this README comes from the offline stand-in stack:** a
 > hashing embedder, a scripted extractive generator, a term-overlap reranker
 > and rule-based agents, run on a CPU. None is a Qwen3-4B / bge-m3 /
@@ -20,13 +24,56 @@ every judgment call, including the ones where the fancier component lost.
 > models.
 
 **Contents:**
+[Quick start](#quick-start) ·
 [Architecture](#architecture) ·
 [The hard parts](#the-hard-parts-and-the-tradeoffs-i-made) ·
 [Evaluation](#evaluation-harness) ·
 [Results](#results) ·
 [Limitations](#honest-limitations) ·
-[Quick start](#quick-start) ·
 [Talking points](#interview-talking-points)
+
+---
+
+## Quick start
+
+Run these five commands from a fresh checkout with Docker running Linux
+containers. The CPU configuration uses offline stand-in models.
+
+```sh
+docker info --format '{{.OSType}}'
+cp .env.example .env
+${EDITOR:-vi} .env
+docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d --build --wait --wait-timeout 900
+curl -fsS http://localhost:8000/ready
+```
+
+The first command should print `linux`. In `.env`, set `POSTGRES_PASSWORD`
+and `RAG_DB_PASSWORD` to two different random passwords and set
+`RAG_CODE_VERSION=local-demo`. Keep an existing `.env` when starting an
+existing deployment. In PowerShell, use `Copy-Item .env.example .env`,
+`notepad .env`, and `curl.exe -fsS http://localhost:8000/ready` in place of
+the corresponding commands.
+
+When `/ready` returns `"status":"ready"`, open <http://localhost:8000> and
+create an account. Upload a PDF, wait for **Ready**, select its version in
+chat, and ask a question about it. Click a citation to open its source page
+and passage. The runbook covers GPU inference, upgrades, backups, and TLS.
+[Deployment runbook](docs/DEPLOY.md) · [Security threat model](docs/SECURITY.md)
+
+Open [`notebooks/agentic_pdf_rag.ipynb`](notebooks/agentic_pdf_rag.ipynb) in
+Colab and select a T4 runtime for model experiments. The notebook uses the
+offline stack when no GPU is available.
+
+For a local CLI experiment, run these commands with your own `paper.pdf`.
+
+```bash
+pip install -r requirements.txt
+python -m src.cli ask --pdf paper.pdf --question "What was measured?" --offline
+python -m src.cli run-benchmark --system hybrid --offline --split dev
+python -m src.cli final-table
+```
+
+[More CLI commands and the Python API](docs/PROJECT_README_ARCHIVE.md#191-quick-start)
 
 ---
 
@@ -338,34 +385,6 @@ Each cell is the value and its 95% percentile-bootstrap CI over questions (2,000
 * **A stability test is flaky on Python 3.10 CI:** `test_hybrid.py`
   reproduces q040 differently there. It passes on 3.13 and is not caused by
   this work; it is to be investigated.
-
----
-
-## Quick start
-
-**Colab (recommended):** open
-[`notebooks/agentic_pdf_rag.ipynb`](notebooks/agentic_pdf_rag.ipynb) in Colab,
-choose a T4 runtime, then *Run all*. With no GPU it runs the offline stack and
-says so.
-
-**Web workspace:** set up Postgres and Redis, run the migrations, and start the
-FastAPI service and arq worker as described in
-[DD-078](docs/DESIGN_DECISIONS.md#dd-078-keep-api-sessions-and-upload-jobs-in-postgres).
-Open the service URL and create an account to reach the document library.
-Upload a PDF, wait for **Ready**, then choose a version in chat. Select a
-citation to open its cited page and passage. With the service settings in
-place, `python -m src.cli chat` starts the workspace on port 7860.
-
-**CLI:**
-
-```bash
-pip install -r requirements.txt
-python -m src.cli ask --pdf paper.pdf --question "What was measured?" --offline
-python -m src.cli run-benchmark --system hybrid --offline --split dev
-python -m src.cli final-table
-```
-
-Further commands and the Python API: [docs/PROJECT_README_ARCHIVE.md](docs/PROJECT_README_ARCHIVE.md#191-quick-start).
 
 ---
 

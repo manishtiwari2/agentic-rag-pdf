@@ -3977,3 +3977,104 @@ creates a new database, and loads it in one transaction. Switching
 against restored data. An in-place restore would require overwriting the
 active database and would prevent verification before cutover.
 [PostgreSQL dump and restore](https://www.postgresql.org/docs/16/backup-dump.html)
+
+## DD-090. Gate CI on tested, locked builds
+
+The Python matrix installs its dependencies from the uv lockfile. Ruff
+lints the app and scripts, and CI checks the formatting of changed Python
+files. Mypy checks every module under `src/`. CI compares diagnostics with
+a baseline keyed by file, code, and message, and fails when a diagnostic
+is added. The baseline starts with 83 existing diagnostics.
+[Ruff configuration](https://docs.astral.sh/ruff/configuration/)
+[Mypy with an existing codebase](https://mypy.readthedocs.io/en/stable/existing_code.html)
+
+Bandit gates medium and high severity findings. An inline suppression
+covers one table prompt that matches its SQL scanner. The standalone
+generator pins the default Qwen tokenizer and weights. Pip-audit scans
+the locked production requirements, using the upstream Torch version for
+advisory lookup of the CPU build.
+[Pip-audit](https://github.com/pypa/pip-audit)
+
+CI validates the benchmark dataset and runs a separate synthetic offline
+benchmark through the CLI. The smoke test checks a scored answer with a
+page citation and a scored refusal. A separate job builds the production
+image and runs its non-root and liveness smoke test.
+
+The coverage floor starts at 70% against the full `src/` tree. The
+initial Windows test run measured 71.6%, and the final gated run reached
+74.04%. Both ran with database-backed tests and the image smoke skipped.
+Enabling PostgreSQL and Redis integration tests on Windows brought line
+coverage to 87.74%. P8.2 adds Testcontainers so CI can run those integration
+tests automatically.
+
+## DD-091. Run integration tests with disposable services
+
+The `integration` dependency group installs Testcontainers for tests. The
+PostgreSQL and Redis fixtures start once per pytest session, use the pinned
+Compose images, and publish their ports on localhost. Pytest removes the
+containers at teardown. Local tests can use existing disposable services
+through `RAG_TEST_DATABASE_URL` and `RAG_TEST_REDIS_URL`. The PostgreSQL
+account must be able to create a database and a role.
+[Testcontainers for Python](https://github.com/testcontainers/testcontainers-python)
+
+Each integration test module runs the migration cycle in a fresh database
+and connects as a role subject to row-level security. The old schema-only
+fixture could reach `public.alembic_version` in the maintenance database
+(bug #17). A fresh database isolates the version table and all migrations.
+The fixture registers cleanup as it creates the test database and role,
+so a setup failure still triggers teardown.
+
+Run the same checks locally and in CI.
+
+```sh
+uv sync --locked --group quality --group integration --extra dev --extra api --extra postgres --extra faiss
+docker info
+uv run --no-sync pytest --require-integration --cov=src --cov-report=term-missing --cov-fail-under=85
+```
+
+An ordinary local pytest run skips tests that need a service when Docker
+or Testcontainers is unavailable. CI uses `--require-integration` to make
+that condition fail the job. Both CI Python versions use the 85% coverage
+floor. The test job allows 40 minutes for dependency and image setup and
+the full PDF benchmark suite.
+
+The full Windows runs on Python 3.10 and 3.13 each collected 867 tests,
+passed 865, and measured 87.74% line coverage. The host OCR test requires
+Tesseract. The production image smoke test passed separately.
+
+## DD-092. Rehearse deployment and recovery on the CPU stack
+
+The README starts with the CPU Compose configuration. It exercises the web
+workspace, migrations, worker, PostgreSQL, and Redis with offline stand-ins.
+The runbook covers the Ollama and vLLM configurations for model-backed
+deployments. The architecture and threat model document the boundaries
+around these services and the data they handle.
+
+The recovery walkthrough restores an archive into a fresh database and
+verifies the citation and chat before reopening traffic. Keeping the
+original database available makes the cutover reversible. Password rotation
+changes both PostgreSQL roles and recreates the services that use them.
+
+A disposable CPU Compose project reached readiness, rejected a malformed
+upload, indexed a valid PDF, and returned a streamed answer with a highlighted
+citation. A second account received 404 for the source, search, and deletion.
+The backup and restore rehearsal preserved the original database, citation,
+and chat. Both database passwords were rotated successfully.
+[Deployment runbook](DEPLOY.md) · [Security threat model](SECURITY.md)
+
+## DD-093. Run the authenticated load test locally
+
+Locust lives in a locked, optional `loadtest` group. Each virtual user creates
+its own account and uploads a generated PDF through the normal API. It waits
+for the worker to finish, then reads the library and asks a question. This
+exercises the account, queue, document, and answer paths together.
+
+The scenario uses a disposable loopback deployment and spaces out questions
+to stay within ordinary quotas. It records a failure if the stream reports
+an error or lacks a cited answer, even when the status is 200. The test exits
+nonzero if it completes without reaching `/ask`.
+
+The two-user CPU Compose run recorded 24 requests and four cited answers with
+zero failures. Repeated questions may use the answer cache. These counts verify
+the workflow on offline stand-ins.
+[Load test instructions](DEPLOY.md#run-a-small-load-test)

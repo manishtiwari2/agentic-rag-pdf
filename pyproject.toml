@@ -38,6 +38,11 @@ colab = ["pytesseract>=0.3.10"]
 dev = ["pytest>=8.0", "pymupdf>=1.24,<2", "nbformat>=5.9", "nbclient>=0.10", "ipykernel>=6.29"]
 pymupdf = ["pymupdf>=1.24,<2"]
 
+[dependency-groups]
+quality = ["ruff>=0.15,<1", "mypy>=1.19,<3", "pip-audit>=2.9,<3", "bandit[toml]>=1.8,<2", "pytest-cov>=6,<8"]
+integration = ["testcontainers>=4.14,<5"]
+loadtest = ["locust>=2.47,<3; python_version >= '3.11'"]
+
 [tool.uv]
 conflicts = [[{extra = "cpu"}, {extra = "models"}]]
 
@@ -59,3 +64,16 @@ include = ["src*"]
 testpaths = ["tests"]
 addopts = "-q"
 filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+ignore = ["E741"]
+
+[tool.mypy]
+files = ["src"]
+python_version = "3.10"
+platform = "linux"
+ignore_missing_imports = true

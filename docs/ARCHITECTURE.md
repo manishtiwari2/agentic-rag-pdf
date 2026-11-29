@@ -17,6 +17,41 @@ The architecture should remain modular so that individual components can be repl
 
 # 2. High-Level System
 
+## Deployed web workspace
+
+```mermaid
+flowchart LR
+    Browser[Browser] -->|Session, PDFs, questions| API[FastAPI and web workspace]
+    API -->|Answer events and cited pages| Browser
+    API -->|Sessions, uploads, retrieval, history| DB[(PostgreSQL and pgvector)]
+    API -->|Enqueue jobs, enforce quotas, cache answers| Redis[(Redis)]
+    Redis -->|Ingestion jobs| Worker[arq worker]
+    Worker -->|Start and supervise| Ingest[Ingestion subprocess]
+    Ingest -->|Read uploads and save chunks and vectors| DB
+    API -->|Question and evidence| LLM[Ollama or vLLM]
+    Setup[Migration job] -->|Schema and runtime grants| DB
+    Models[Model prefetch job] --> Cache[(Hugging Face cache)]
+    Cache --> API
+    Cache --> Ingest
+```
+
+The API and worker use the restricted `rag_app` login and owner-scoped
+transactions. PostgreSQL stores upload jobs, PDFs, document versions, chunks,
+vectors, sessions, and chat history. Redis delivers jobs, tracks quotas, and
+caches verified answers. The worker recovers pending jobs from PostgreSQL
+when Redis delivery was interrupted. It reuses an ingestion subprocess and
+applies a per-job time budget.
+
+For a question, the API loads the selected owner-scoped versions. The pipeline
+queries pgvector and builds BM25 from the selected chunks. The API persists the
+result and streams the completed answer as Server-Sent Events. The citation
+viewer rechecks ownership and renders the page from the stored PDF. The CPU
+Compose override runs the same services with offline stand-ins inside the app
+processes and bypasses the model server and weight downloads.
+[Deployment runbook](DEPLOY.md) · [Security threat model](SECURITY.md)
+
+## Question-answering pipeline
+
 ```text
                         ┌──────────────────┐
                         │    PDF Upload    │

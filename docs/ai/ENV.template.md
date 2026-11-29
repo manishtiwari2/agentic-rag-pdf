@@ -85,20 +85,31 @@ job grants the app role access before the API and worker start. Use
 running stack uses those flags.
 [PostgreSQL archive restore](https://www.postgresql.org/docs/16/app-pgrestore.html)
 
-## Planned (from ROADMAP P3 to P7; goes into `.env.example`)
-Never put real values in git. Use `.env` locally (gitignored) and secrets on the server.
+## Web runtime environment
+
+The Compose files supply these values from service defaults and `.env`.
+For a standalone API or worker, set `DATABASE_URL`, `REDIS_URL`, and
+`RAG_CODE_VERSION` in its process environment. A Compose override can pass
+additional settings to the runtime containers. Keep secrets in a protected
+deployment environment.
 
 | Variable | Secret? | Plain-English meaning | Example |
 |---|---|---|---|
-| `DATABASE_URL` | yes | Where Postgres is and how to log in | `postgresql+psycopg://rag:CHANGE_ME@postgres:5432/rag` |
-| `REDIS_URL` | no | Where Redis is | `redis://redis:6379/0` |
-| `SECRET_KEY` | yes | Signs login cookies. Long and random. Changing it logs everyone out. | `python -c "import secrets;print(secrets.token_urlsafe(48))"` |
+| `DATABASE_URL` | if it contains a password | Where PostgreSQL is and which role to use | `postgresql+psycopg://rag_app@postgres:5432/rag` |
+| `PGPASSWORD` | yes | PostgreSQL password when supplied separately, as in Compose | `RAG_DB_PASSWORD` in Compose runtime services |
+| `REDIS_URL` | if it contains a password | Redis endpoint | `redis://redis:6379/0` |
+| `RAG_CODE_VERSION` | no | Version of the indexing code, shared by the API and worker | version of the deployed index format |
 | `LLM_BASE_URL` | no | The OpenAI-compatible model server | `http://ollama:11434/v1` |
-| `LLM_MODEL` | no | Which model name to ask for | `qwen3:4b-instruct` |
-| `LLM_TIMEOUT_S` | no | Max seconds for one model call | `60` |
-| `ASK_BUDGET_S` | no | Max seconds for a whole question | `120` |
-| `MAX_UPLOAD_MB` | no | Biggest PDF allowed | `50` |
-| `MAX_PAGES` | no | Most pages allowed per PDF | `500` |
+| `LLM_MODEL` | no | Which model name to ask for | `qwen3:4b-instruct-2507-q4_K_M` |
+| `LLM_API_KEY` | yes | Optional credential for a custom model server | provider-issued credential |
+| `SESSION_SECONDS` | no | How long the opaque database session lasts | `43200` |
+| `STORAGE_BYTES` | no | Per-user storage cap in bytes | `268435456` |
+| `DAILY_QUESTIONS` | no | Per-user daily quota | `100` |
+| `JOB_TIMEOUT_S` | no | Ingestion time limit | `240` |
+| `JOB_MEMORY_BYTES` | no | Ingestion process memory limit on Linux | `8589934592` |
 | `CORS_ORIGINS` | no | Which websites may call the API | `https://rag.example.org` |
 | `HF_HOME` | no | Model cache folder (a Docker volume) | `/data/hf` |
-| `LOG_LEVEL` | no | How much to log | `INFO` |
+
+The PDF parser limits and question deadlines are defined in `src/config.py`.
+Review the runbook for backup, recovery, and password rotation.
+[Deployment runbook](../DEPLOY.md)
