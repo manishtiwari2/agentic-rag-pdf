@@ -218,6 +218,61 @@ def structured_pdf() -> bytes:
     return _write(doc)
 
 
+_TABLE_INTRO = "The table below lists the measured results for each system."
+_TABLE_ROWS = [
+    ["System", "Recall", "Latency"],
+    ["Dense", "0.71", "4.2 s"],
+    ["Hybrid", "0.83", "5.1 s"],
+    ["Rerank", "0.89", "6.8 s"],
+]
+
+
+def _draw_table(page, rows, top, *, ruled=True, merge_header=False, col_w=120.0, row_h=24.0):
+    """Draw ``rows`` as a grid. ``merge_header`` spans row 0's cell 1 over columns 1 and 2."""
+    left = 72.0
+    for r, row in enumerate(rows):
+        for c, cell in enumerate(row):
+            if merge_header and r == 0 and c == 2:
+                continue
+            span = 2 if merge_header and r == 0 and c == 1 else 1
+            rect = pymupdf.Rect(
+                left + c * col_w, top + r * row_h, left + (c + span) * col_w, top + (r + 1) * row_h
+            )
+            if ruled:
+                page.draw_rect(rect, color=(0, 0, 0), width=0.7)
+            page.insert_text((rect.x0 + 4, rect.y1 - 8), cell, fontsize=10)
+    return top + len(rows) * row_h
+
+
+def table_pdf(
+    *, ruled: bool = True, merge_header: bool = False, caption: str | None = None
+) -> bytes:
+    """One page: a sentence, an optional caption, then the table."""
+    rows = _TABLE_ROWS
+    if merge_header:
+        rows = [["System", "Retrieval", ""], ["", "Recall", "Latency"], *_TABLE_ROWS[1:]]
+    doc = _new()
+    page = doc.new_page()
+    page.insert_text((72, 80), _TABLE_INTRO, fontsize=11)
+    top = 110.0
+    if caption:
+        page.insert_text((72, 120), caption, fontsize=10)
+        top = 135.0
+    _draw_table(page, rows, top, ruled=ruled, merge_header=merge_header)
+    return _write(doc)
+
+
+def multipage_table_pdf() -> bytes:
+    """A table that continues on page 2, with its header repeated there."""
+    doc = _new()
+    head, body = _TABLE_ROWS[0], _TABLE_ROWS[1:]
+    for rows in ([head, *body[:2]], [head, *body[2:], ["Fusion", "0.91", "7.4 s"]]):
+        page = doc.new_page()
+        page.insert_text((72, 80), _TABLE_INTRO, fontsize=11)
+        _draw_table(page, rows, 110.0)
+    return _write(doc)
+
+
 def hyphenation_pdf() -> bytes:
     """A page where a word is split by a hyphen at a line break.
 

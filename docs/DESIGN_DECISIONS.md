@@ -4147,6 +4147,13 @@ pdfplumber. Docling has no AGPL code.
 accuracy on the final test set, and the model licence confirmed. Adding the
 package needs Manish's approval first (`docs/ai/DEPENDENCIES.md`).
 
+**As built (F2).** `ingestion.parser="docling"` keeps pdfplumber for text, headings
+and pages, and takes only the tables from Docling (`src/ingestion/docling_parser.py`).
+A caption goes on the first line of the table chunk, so the chunker repeats it with
+the header when it splits a long table. If Docling fails, pdfplumber tables are used.
+Tests: `tests/test_docling_parser.py`. The models download from Hugging Face on first
+use. Pinning and offline prefetch are not done yet.
+
 ## DD-097. Caption figures once, at ingestion
 
 **Decision.** Caption each figure once when the PDF is ingested and store the

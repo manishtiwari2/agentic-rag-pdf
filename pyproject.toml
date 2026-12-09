@@ -20,6 +20,8 @@ api = [
     "jinja2>=3.1,<4",
 ]
 faiss = ["faiss-cpu>=1.8"]
+# Table parser, MIT, OCR off (DD-096). pdfplumber stays the fallback.
+docling = ["docling>=2.157,<3"]
 retrieval-models = [
     "torch>=2.1",
     "transformers>=4.44",
