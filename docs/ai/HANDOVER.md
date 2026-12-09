@@ -1,9 +1,10 @@
 # Handover (keep to 15 lines; overwrite each session)
 
 - Updated 2026-12-09. Goal: final product for sir, due 27 Dec 2026. Plan: `docs/prompts/final-product.md`.
-- Merged: F1 tasks 1 and 2 (PR #69 scanned PDFs, PR #71 not_english), log PRs #70 and #72.
-- F1 task 3 on branch `feat/retry-failed-upload` (not pushed): Retry for `job_timeout` and `worker_failed`, DD-102.
-- How: `src/api/jobs.py` keeps the PDF for those codes (24 h), `retry_failed`, `can_retry` in job status; `POST /jobs/{id}/retry` in `src/api/app.py`; button in `uploads.html` and `app.js`.
-- Tests: 4 new in `tests/test_api.py` (passed). Venv now has pgvector, testcontainers and the api extras; Docker Desktop must be running.
-- Next step: Manish approves push and PR. After merge: DIFFS.md and MODELS.md lines. F1 is then done; next phase F2 (Docling) needs approval to add `docling`.
-- Commands: `python -m pytest -o addopts= -q tests/test_api.py -k "retried or cannot_be_retried or same_file_again or keeps_its_pdf"`, `python -m src.cli validate-benchmark`.
+- Merged: F1 (PR #69, #71, #73: scanned, not_english, retry) and F2 (PR #75: Docling tables). Log PRs #70, #72, #74, #76.
+- F2 how: `ingestion.parser="docling"` in `src/ingestion/docling_parser.py`. pdfplumber keeps text and pages; Docling gives tables and captions. If Docling fails, pdfplumber tables are used. DD-096.
+- F2 tests: `tests/test_docling_parser.py` (8). `docling` is left out of the shared parser list in `tests/conftest.py` because it is slow.
+- F2 not done: Docling models are not pinned or prefetched offline (they download from Hugging Face on first use).
+- Docling is installed in the venv. Docker Desktop must be running for the full suite (about 13 min).
+- Next step: F4 (`feat/qwen3-vl`, Qwen3-VL-4B for all). Check `docs/ai/DEPENDENCIES.md` first. Start a fresh session.
+- Commands: `python -m pytest -o addopts= -q tests/test_docling_parser.py`, `python -m src.cli validate-benchmark`.
