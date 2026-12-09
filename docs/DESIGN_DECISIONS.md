@@ -4227,3 +4227,27 @@ error codes.
 **Limits.** A document that mixes a lot of English into another language can
 pass. A very short or number-only document is not judged. The check does not
 tell which language the file is in.
+
+## DD-102. Keep the PDF of a retryable failed upload for 24 hours
+
+**Decision.** When an upload fails with `job_timeout` or `worker_failed`, keep
+its stored PDF so the user can retry. The upload list shows a Retry button for
+these jobs. `POST /jobs/{id}/retry` queues the job again, and uploading the
+same file again does the same. Any other failure still deletes the PDF. A kept
+PDF is deleted 24 hours after the failure, the next time that user uploads.
+
+**Why.** The brief asks for a retry action on failed files. These two failures
+are caused by load or a crashed worker, so a second try can pass. The others
+(`invalid_pdf`, `scanned_pdf`, `not_english`, `job_memory_limit`,
+`document_missing`) would fail the same way again.
+
+**Alternatives.** Ask the user to upload again, with no stored PDF; keep every
+failed PDF.
+
+**How it is checked.** Database tests: the owner can retry and the job
+succeeds, another user gets 409, a non-retryable failure gets 409, the same
+file uploaded again re-queues the job, and an old failed PDF is cleared.
+
+**Limits.** A kept PDF counts toward the 10-job queue limit and the storage
+quota for up to 24 hours. The clean-up runs on the next upload by that user,
+not on a timer.

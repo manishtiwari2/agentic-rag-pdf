@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 
 from ..storage.database import tenant_transaction
 from ..storage.library import DocumentLibrary, StoredVersion
@@ -13,6 +13,10 @@ from ..storage.schema import audit_log, documents, job_uploads, jobs, pdf_files,
 from .errors import ApiError
 
 QUEUE = "rag:ingestion"
+#: Failures that may pass on a second try. The PDF is kept so the user can retry (DD-102).
+RETRYABLE = ("job_timeout", "worker_failed")
+#: A failed upload keeps its PDF this long, so it cannot fill the queue or quota for ever.
+RETRY_WINDOW = timedelta(hours=24)
 
 
 def serialize_job(value: dict) -> bytes:
@@ -54,14 +58,21 @@ class UploadJobs:
             )) is None:
                 raise ApiError(404, "not_found", "The document does not exist.")
             u, j = job_uploads.c, jobs.c
-            existing = conn.scalar(select(u.id).select_from(
+            conn.execute(job_uploads.delete().where(u.user_id == owner, u.id.in_(select(j.id).where(
+                j.user_id == owner, j.status == "failed",
+                j.updated_at < datetime.now(timezone.utc) - RETRY_WINDOW,
+            ))))
+            existing = conn.execute(select(u.id, j.status).select_from(
                 job_uploads.join(jobs, and_(u.user_id == j.user_id, u.id == j.id)),
             ).where(
                 u.user_id == owner, u.file_sha256 == digest, u.filename == filename,
                 u.version_label == version, j.document_id == document_id,
-            ).limit(1))
+            ).limit(1)).one_or_none()
             if existing:
-                return existing
+                # Uploading the same file again retries a failed upload that kept its PDF.
+                if existing.status == "failed":
+                    self._requeue(conn, owner, existing.id)
+                return existing.id
             stored = conn.scalar(select(func.coalesce(func.sum(pdf_files.c.size_bytes), 0)).where(
                 pdf_files.c.user_id == owner,
             ))
@@ -82,9 +93,13 @@ class UploadJobs:
 
     def status(self, owner: UUID, job_id: UUID | None = None):
         c = jobs.c
-        query = select(c.id, c.document_id, c.result_version_id, c.filename, c.status, c.error_code, c.created_at).where(
-            c.user_id == owner,
-        )
+        can_retry = and_(
+            c.status == "failed", c.error_code.in_(RETRYABLE),
+            exists().where(job_uploads.c.user_id == c.user_id, job_uploads.c.id == c.id),
+        ).label("can_retry")
+        query = select(
+            c.id, c.document_id, c.result_version_id, c.filename, c.status, c.error_code, c.created_at, can_retry,
+        ).where(c.user_id == owner)
         with tenant_transaction(self.engine, owner) as conn:
             if job_id is None:
                 return [dict(row) for row in conn.execute(query.order_by(c.created_at.desc()).limit(100)).mappings()]
@@ -126,6 +141,19 @@ class UploadJobs:
                 jobs.c.user_id == owner, jobs.c.id == job_id, jobs.c.status == "running",
             ).values(status="queued", updated_at=func.now()))
 
+    def _requeue(self, conn, owner: UUID, job_id: UUID) -> bool:
+        j = jobs.c
+        return conn.scalar(jobs.update().where(
+            j.user_id == owner, j.id == job_id, j.status == "failed", j.error_code.in_(RETRYABLE),
+            exists().where(job_uploads.c.user_id == owner, job_uploads.c.id == job_id),
+        ).values(status="queued", error_code=None, updated_at=func.now()).returning(j.id)) is not None
+
+    def retry_failed(self, owner: UUID, job_id: UUID) -> None:
+        with tenant_transaction(self.engine, owner) as conn:
+            if not self._requeue(conn, owner, job_id):
+                raise ApiError(409, "not_retryable", "This upload cannot be retried. Upload the PDF again.")
+            conn.execute(audit_log.insert().values(user_id=owner, action="upload_retried", resource_id=job_id))
+
     def fail(self, owner: UUID, job_id: UUID, error: str) -> None:
         with tenant_transaction(self.engine, owner) as conn:
             self._finish(conn, owner, job_id, error=error)
@@ -141,5 +169,6 @@ class UploadJobs:
             if version is not None:
                 raise ApiError(409, "upload_cancelled", "The upload is no longer pending.")
             return
-        conn.execute(job_uploads.delete().where(job_uploads.c.user_id == owner, job_uploads.c.id == job_id))
+        if error not in RETRYABLE:
+            conn.execute(job_uploads.delete().where(job_uploads.c.user_id == owner, job_uploads.c.id == job_id))
         conn.execute(audit_log.insert().values(user_id=owner, action=f"upload_{values['status']}", resource_id=job_id))

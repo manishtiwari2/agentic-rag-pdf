@@ -22,11 +22,11 @@ from arq.connections import RedisSettings
 from fastapi.testclient import TestClient
 from openai import OpenAI
 from redis.exceptions import RedisError
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from src.api.app import create_app
 from src.api.auth import SESSION_COOKIE
-from src.api.jobs import QUEUE, deserialize_job, serialize_job
+from src.api.jobs import QUEUE, RETRY_WINDOW, deserialize_job, serialize_job
 from src.api.llm import RemoteBackend
 from src.api.settings import Settings
 from src.api import worker as ingestion_worker
@@ -34,7 +34,8 @@ from src.api.worker import ingest, shutdown, startup
 from src.config import GenerationConfig
 from src.errors import GenerationError
 from src.generation.prompts import ABSTENTION_SENTENCE
-from src.storage.schema import users
+from src.storage.database import tenant_transaction
+from src.storage.schema import jobs, users
 
 from . import pdf_fixtures
 
@@ -192,6 +193,57 @@ def test_upload_answer_history_and_cross_user_denials(settings, engine):
         asyncio.run(finish_jobs(settings.redis_url))
         failed = alice.get(f"/jobs/{bad.json()['job_id']}").json()
         assert failed["status"] == "failed" and failed["error_code"] == "invalid_pdf"
+
+
+def fail_upload(alice, token, code):
+    """Upload a PDF and fail its job with ``code``, as the worker would."""
+    job = UUID(upload(alice, token).json()["job_id"])
+    owner = UUID(alice.get("/auth/me").json()["user_id"])
+    alice.app.state.jobs.claim(owner, job)
+    alice.app.state.jobs.fail(owner, job, code)
+    return job, owner
+
+
+def test_a_timed_out_upload_can_be_retried_by_its_owner_only(settings, engine):
+    with client(settings, engine) as alice, client(settings, engine) as bob:
+        alice_token, bob_token = sign_in(alice), sign_in(bob)
+        job, _ = fail_upload(alice, alice_token, "job_timeout")
+        failed = alice.get(f"/jobs/{job}").json()
+        assert failed["status"] == "failed" and failed["can_retry"] is True
+        assert bob.post(f"/jobs/{job}/retry", headers=bob_token).status_code == 409
+
+        assert alice.post(f"/jobs/{job}/retry", headers=alice_token).status_code == 202
+        queued = alice.get(f"/jobs/{job}").json()
+        assert queued["status"] == "queued" and queued["error_code"] is None and not queued["can_retry"]
+        asyncio.run(finish_jobs(settings.redis_url))
+        assert alice.get(f"/jobs/{job}").json()["status"] == "succeeded"
+
+
+def test_other_failures_cannot_be_retried(settings, engine):
+    with client(settings, engine) as alice:
+        token = sign_in(alice)
+        job, _ = fail_upload(alice, token, "invalid_pdf")
+        assert alice.get(f"/jobs/{job}").json()["can_retry"] is False
+        rejected = alice.post(f"/jobs/{job}/retry", headers=token)
+        assert rejected.status_code == 409 and rejected.json()["error"]["code"] == "not_retryable"
+
+
+def test_uploading_the_same_file_again_retries_a_failed_upload(settings, engine):
+    with client(settings, engine) as alice:
+        token = sign_in(alice)
+        job, _ = fail_upload(alice, token, "worker_failed")
+        assert UUID(upload(alice, token).json()["job_id"]) == job
+        assert alice.get(f"/jobs/{job}").json()["status"] == "queued"
+
+
+def test_a_failed_upload_keeps_its_pdf_for_a_day_only(settings, engine):
+    with client(settings, engine) as alice:
+        token = sign_in(alice)
+        job, owner = fail_upload(alice, token, "job_timeout")
+        with tenant_transaction(engine, owner) as conn:
+            conn.execute(jobs.update().where(jobs.c.id == job).values(updated_at=func.now() - RETRY_WINDOW * 2))
+        assert upload(alice, token, version="v2").status_code == 202  # any new upload clears old PDFs
+        assert alice.get(f"/jobs/{job}").json()["can_retry"] is False
 
 
 def test_answer_cache_isolated_and_invalidated_at_commit(settings, engine, monkeypatch):
