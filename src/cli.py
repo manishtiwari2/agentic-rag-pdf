@@ -144,8 +144,8 @@ def _build_config(args: argparse.Namespace) -> RAGConfig:
         agents = replace(agents, sufficiency_threshold=threshold)
 
     ingestion = config.ingestion
-    if getattr(args, "no_ocr", False):
-        ingestion = replace(ingestion, ocr=False)
+    if getattr(args, "ocr", False):
+        ingestion = replace(ingestion, ocr=True)
 
     return replace(
         config,
@@ -417,11 +417,11 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
 
 def _add_ocr(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--no-ocr",
+        "--ocr",
         action="store_true",
         help=(
-            "Do not OCR pages that have no text layer (DD-067). Faster, but a "
-            "scanned PDF is then refused and a scanned page indexed as empty."
+            "OCR pages that have no text layer (DD-067). Off by default: a "
+            "scanned PDF is refused (DD-100)."
         ),
     )
 

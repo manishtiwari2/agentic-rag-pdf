@@ -1,4 +1,4 @@
-"""OCR for pages with no text layer, on by default (DD-067).
+"""OCR for pages with no text layer, opt-in (DD-067, off by default since DD-100).
 
 A fake engine stands in for Tesseract, so these run on any machine. One test
 runs the real engine and is skipped where the Tesseract binary is absent.
@@ -9,6 +9,7 @@ from __future__ import annotations
 import pathlib
 import shutil
 import sys
+from dataclasses import replace
 
 import pytest
 
@@ -51,8 +52,8 @@ class NeverOcr:
         raise AssertionError("a page with a text layer was OCR'd")
 
 
-def _parser(parser_name: str, engine, **overrides):
-    return build_parser(IngestionConfig(parser=parser_name, **overrides), ocr_engine=engine)
+def _parser(parser_name: str, engine, ocr: bool = True, **overrides):
+    return build_parser(IngestionConfig(parser=parser_name, ocr=ocr, **overrides), ocr_engine=engine)
 
 
 def _snapshot(document):
@@ -63,13 +64,13 @@ def _snapshot(document):
     )
 
 
-class TestOnByDefault:
+class TestOffByDefault:
     @pytest.mark.parametrize("preset", ["default", "offline", "low_memory"])
-    def test_every_preset_has_ocr_on(self, preset):
-        assert getattr(RAGConfig, preset)().ingestion.ocr is True
+    def test_every_preset_has_ocr_off(self, preset):
+        assert getattr(RAGConfig, preset)().ingestion.ocr is False
 
     def test_describe_records_it(self):
-        assert RAGConfig.offline().describe()["ocr"] is True
+        assert RAGConfig.offline().describe()["ocr"] is False
 
 
 class TestScannedPages:
@@ -116,7 +117,7 @@ class TestScannedPages:
         path = tmp_path / "scan.pdf"
         path.write_bytes(pdfs.scanned_pdf(2))
         pipeline = DenseRAGPipeline(offline_config)
-        pipeline._parser = build_parser(offline_config.ingestion, ocr_engine=FakeOcr())
+        pipeline._parser = build_parser(replace(offline_config.ingestion, ocr=True), ocr_engine=FakeOcr())
         pipeline.index(path)
         result = pipeline.ask("What was the median latency on the T4 GPU?")
         assert not result.abstained and "4.2 seconds" in result.answer
@@ -133,8 +134,8 @@ class TestTextPagesAreNeverOcrd:
     @pytest.mark.skipif(not BENCHMARK_PDFS, reason="benchmark PDFs not present")
     @pytest.mark.parametrize("path", BENCHMARK_PDFS, ids=lambda p: p.name)
     def test_the_benchmark_pdfs_parse_identically_with_ocr_on(self, path):
-        # So OCR on by default cannot move a stored result on its own.
-        on = build_parser(IngestionConfig(), ocr_engine=NeverOcr()).parse(path)
+        # So switching OCR on cannot move a stored result on its own.
+        on = build_parser(IngestionConfig(ocr=True), ocr_engine=NeverOcr()).parse(path)
         off = build_parser(IngestionConfig(ocr=False)).parse(path)
         assert _snapshot(on) == _snapshot(off)
 
@@ -147,11 +148,11 @@ class TestMissingTesseract:
         message = str(excinfo.value)
         assert "pytesseract package is not installed" in message
         assert "apt-get install -y tesseract-ocr" in message
-        assert "pip install pytesseract" in message and "--no-ocr" in message
+        assert "pip install pytesseract" in message and "OCR off" in message
 
     def test_a_missing_engine_never_yields_an_empty_document(self, monkeypatch, parser_name):
         monkeypatch.setitem(sys.modules, "pytesseract", None)
-        parser = build_parser(IngestionConfig(parser=parser_name))
+        parser = build_parser(IngestionConfig(parser=parser_name, ocr=True))
         with pytest.raises(OCRUnavailableError):
             parser.parse_bytes(pdfs.mixed_pdf(scanned_pages=(2,)), "mixed.pdf")
 
@@ -166,7 +167,7 @@ class TestMissingTesseract:
 def test_real_tesseract_reads_a_scanned_page():
     pytest.importorskip("pytesseract")
     text = "Scanned pages are read by optical character recognition."
-    document = build_parser(IngestionConfig()).parse_bytes(pdfs.scanned_text_pdf(text), "s.pdf")
+    document = build_parser(IngestionConfig(ocr=True)).parse_bytes(pdfs.scanned_text_pdf(text), "s.pdf")
     assert document.page(1).metadata["ocr"] is True
     recognised = " ".join(document.page(1).text.split()).lower()
     assert "optical character recognition" in recognised

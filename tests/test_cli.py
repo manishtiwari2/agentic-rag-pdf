@@ -75,12 +75,11 @@ class TestAsk:
         )
         assert code == 1
         error = capsys.readouterr().err
-        # OCR is on by default (DD-067): without Tesseract the error says how to
-        # install it; with it, a blank scan is still refused as unreadable.
-        assert "OCRUnavailableError" in error or "ScannedPDFError" in error
-        assert "ocr" in error.lower()
+        # OCR is off by default (DD-100): the scan is refused and the flag is named.
+        assert "ScannedPDFError" in error and "OCR is switched off" in error
+        assert "--ocr" in error
 
-    def test_no_ocr_refuses_a_scanned_pdf_and_names_the_flag(self, tmp_path, capsys):
+    def test_ocr_flag_turns_ocr_on(self, tmp_path, capsys):
         code = main(
             [
                 "ask",
@@ -89,12 +88,14 @@ class TestAsk:
                 "--question",
                 "anything",
                 "--offline",
-                "--no-ocr",
+                "--ocr",
             ]
         )
         assert code == 1
         error = capsys.readouterr().err
-        assert "ScannedPDFError" in error and "OCR is switched off" in error
+        # Without Tesseract the error says how to install it; with it, a blank
+        # scan is still refused as unreadable.
+        assert "OCRUnavailableError" in error or "OCR could not read it" in error
 
 
 class TestValidateBenchmark:

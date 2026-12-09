@@ -1,6 +1,13 @@
 """Stable error names and messages for HTTP and SSE."""
 
-from ..errors import DeadlineExceeded, GenerationError, IngestionError, LibraryItemNotFound, StorageError
+from ..errors import (
+    DeadlineExceeded,
+    GenerationError,
+    IngestionError,
+    LibraryItemNotFound,
+    ScannedPDFError,
+    StorageError,
+)
 
 
 class ApiError(Exception):
@@ -20,6 +27,8 @@ def public_error(exc: Exception) -> ApiError:
         return ApiError(504, "question_timeout", str(exc))
     if isinstance(exc, GenerationError):
         return ApiError(503, "model_unavailable", "The model service could not answer.")
+    if isinstance(exc, ScannedPDFError):
+        return ApiError(422, "scanned_pdf", "This PDF is a scan. Upload a PDF with selectable text.")
     if isinstance(exc, IngestionError):
         return ApiError(422, "invalid_pdf", "The PDF could not be accepted.")
     return ApiError(500, "internal_error", "The request could not be completed.")

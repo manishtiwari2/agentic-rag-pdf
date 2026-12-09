@@ -21,8 +21,8 @@ INSTALL_REMEDY = (
     "Install both: the Tesseract binary (Colab/Debian/Ubuntu: "
     "`apt-get install -y tesseract-ocr`; macOS: `brew install tesseract`; "
     "Windows: the UB-Mannheim installer) and the Python wrapper "
-    "(`pip install pytesseract`). Or pass --no-ocr / IngestionConfig(ocr=False) "
-    "to skip OCR, in which case a scanned PDF is refused."
+    "(`pip install pytesseract`). Or leave OCR off (the default), in which "
+    "case a scanned PDF is refused."
 )
 
 
