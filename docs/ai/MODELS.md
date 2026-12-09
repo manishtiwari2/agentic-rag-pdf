@@ -8,6 +8,7 @@ Add a row per merged PR. If no AI was used, write "none". A human
 
 | Date | PR / task | Subsystem | AI tool and model | Human reviewer |
 |---|---|---|---|---|
+| 2026-12-09 | #67 | Final product plan (docs only) | Claude Code, Opus 5.5 | Manish |
 | 2026-11-28 | #64 | Docker deployment and PostgreSQL recovery | Codex, GPT-6.2 | Manish |
 | 2026-11-28 | #63 | Ingestion and answer performance | Codex, GPT-6.2 | Manish |
 | 2026-11-27 | #62 | Agent quality and adaptive dev evaluation | Codex, GPT-6.2 | Manish |
