@@ -15,6 +15,7 @@ OK and a new row here, with its licence. No AGPL code at runtime.
 | bitsandbytes | requirements-models.txt | MIT | 4-bit NF4 on a T4 |
 | sentencepiece | requirements-models.txt | Apache-2.0 | BGE tokenizer |
 | pytesseract | requirements-colab.txt | Apache-2.0 | OCR for scanned pages |
+| docling | pyproject.toml extra `docling` | MIT | Table parser (TableFormer), OCR off. DD-096. Approved by Manish 2026-12-09 |
 | pytest | requirements-dev.txt | MIT | Tests |
 | nbformat, nbclient, ipykernel | requirements-dev.txt | BSD-3 | Run the notebooks in tests |
 | pymupdf (<2) | requirements-dev.txt | AGPL-3.0 | **Test fixtures only.** Never import it in runtime code. |

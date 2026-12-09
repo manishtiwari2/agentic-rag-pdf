@@ -188,7 +188,9 @@ def _installed(name: str) -> bool:
     return importlib.util.find_spec(module) is not None
 
 
-PARSER_NAMES = [name for name in sorted(PARSERS) if _installed(name)]
+# Docling only swaps the table step and is slow, so tests/test_docling_parser.py
+# covers it instead of every parser-equivalence test.
+PARSER_NAMES = [name for name in sorted(PARSERS) if name != "docling" and _installed(name)]
 
 
 @pytest.fixture(params=PARSER_NAMES)

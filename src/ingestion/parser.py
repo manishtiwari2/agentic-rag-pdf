@@ -24,6 +24,7 @@ from ..config import IngestionConfig
 from ..errors import PDFReadError
 from .document import Document
 from .ocr import OcrEngine
+from .docling_parser import DoclingParser
 from .parser_base import BaseParser, RawBlock, RawPage
 from .pdfplumber_parser import PdfPlumberParser
 from .pymupdf_parser import PyMuPDFParser
@@ -31,6 +32,7 @@ from .pymupdf_parser import PyMuPDFParser
 __all__ = [
     "PdfParser",
     "BaseParser",
+    "DoclingParser",
     "PdfPlumberParser",
     "PyMuPDFParser",
     "RawBlock",
@@ -56,6 +58,7 @@ class PdfParser(Protocol):
 PARSERS: dict[str, type[BaseParser]] = {
     "pdfplumber": PdfPlumberParser,
     "pymupdf": PyMuPDFParser,
+    "docling": DoclingParser,
 }
 
 

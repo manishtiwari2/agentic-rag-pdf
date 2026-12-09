@@ -184,8 +184,9 @@ class IngestionConfig:
     """PDF parsing and text normalization."""
 
     #: pdfplumber (MIT) is the default. PyMuPDF is AGPL-3.0 and would impose
-    #: copyleft on everything downstream; see DD-033.
-    parser: Literal["pdfplumber", "pymupdf"] = "pdfplumber"
+    #: copyleft on everything downstream; see DD-033. "docling" (MIT) reads
+    #: tables better and keeps pdfplumber for text; see DD-096.
+    parser: Literal["pdfplumber", "pymupdf", "docling"] = "pdfplumber"
     password: str | None = None
 
     # Normalization. Each is individually switchable so its effect on retrieval
