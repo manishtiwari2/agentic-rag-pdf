@@ -1,11 +1,9 @@
 # Handover (keep to 15 lines; overwrite each session)
 
 - Updated 2026-12-09. Goal: final product for sir, due 27 Dec 2026. Plan: `docs/prompts/final-product.md`.
-- Merged: PR #69 (F1 task 1, scanned PDFs rejected, DD-095..DD-100), PR #70 (log).
-- F1 task 2 on branch `feat/not-english` (not pushed): English-only check, error code `not_english`, DD-101.
-- How: `src/ingestion/language.py` counts "the"/"ing"/"and" per letter; below 0.01 on 500+ letters is refused (`parser_base.py`). A word-list check failed on `doc4.pdf` (no spaces), so DD-101 differs from the plan.
-- New fields in `IngestionConfig`: `min_english_rate`, `min_letters_for_language_check`. Run fingerprints change.
-- Tests: `tests/test_language.py`, `tests/test_scanned_gate.py`. `pgvector` is missing in this venv, so `tests/test_postgres_library.py` does not load.
-- Next step: Manish approves push and PR. After merge: DIFFS.md and MODELS.md lines. Then F1 task 3 (UI reason shown, retry for transient codes).
-- Key files: `src/ingestion/language.py`, `src/ingestion/parser_base.py`, `src/config.py`, `src/api/ingest_job.py`, `src/web/templates/uploads.html`.
-- Commands: `python -m pytest -o addopts= -q tests/test_language.py tests/test_scanned_gate.py tests/test_ingestion.py`, `python -m src.cli validate-benchmark`.
+- Merged: F1 tasks 1 and 2 (PR #69 scanned PDFs, PR #71 not_english), log PRs #70 and #72.
+- F1 task 3 on branch `feat/retry-failed-upload` (not pushed): Retry for `job_timeout` and `worker_failed`, DD-102.
+- How: `src/api/jobs.py` keeps the PDF for those codes (24 h), `retry_failed`, `can_retry` in job status; `POST /jobs/{id}/retry` in `src/api/app.py`; button in `uploads.html` and `app.js`.
+- Tests: 4 new in `tests/test_api.py` (passed). Venv now has pgvector, testcontainers and the api extras; Docker Desktop must be running.
+- Next step: Manish approves push and PR. After merge: DIFFS.md and MODELS.md lines. F1 is then done; next phase F2 (Docling) needs approval to add `docling`.
+- Commands: `python -m pytest -o addopts= -q tests/test_api.py -k "retried or cannot_be_retried or same_file_again or keeps_its_pdf"`, `python -m src.cli validate-benchmark`.

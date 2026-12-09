@@ -79,6 +79,14 @@ def _client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+async def _enqueue(state, owner: UUID, job_id: UUID) -> None:
+    try:
+        await enqueue(state.redis, owner, job_id)
+    except RedisError:
+        # The worker will enqueue the committed upload when Redis is available.
+        logger.warning("Upload saved while the Redis queue was unavailable")
+
+
 def _sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(jsonable_encoder(data), separators=(',', ':'))}\n\n"
 
@@ -259,11 +267,14 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
         state = request.app.state
         data = await _body(request, state.library.config.ingestion.max_upload_mb * 1024**2)
         job_id = await run_in_threadpool(state.jobs.submit, current.user_id, data, filename, document_id, version)
-        try:
-            await enqueue(state.redis, current.user_id, job_id)
-        except RedisError:
-            # The worker will enqueue the committed upload when Redis is available.
-            logger.warning("Upload saved while the Redis queue was unavailable")
+        await _enqueue(state, current.user_id, job_id)
+        return {"job_id": job_id}
+
+    @app.post("/jobs/{job_id}/retry", status_code=202)
+    async def retry_job(request: Request, job_id: UUID, current: Identity = Depends(verified)):
+        state = request.app.state
+        await run_in_threadpool(state.jobs.retry_failed, current.user_id, job_id)
+        await _enqueue(state, current.user_id, job_id)
         return {"job_id": job_id}
 
     @app.get("/jobs")

@@ -117,6 +117,27 @@ document.body.addEventListener("htmx:afterSwap", (event) => {
   }
 });
 
+document.body.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-retry]");
+  if (!button) return;
+  const error = document.querySelector("#upload-form [data-error]");
+  showError(error);
+  button.disabled = true;
+  try {
+    const result = await fetch("/jobs/" + encodeURIComponent(button.dataset.retry) + "/retry", {
+      method: "POST", headers: csrfHeaders,
+    });
+    if (result.status === 401) {
+      location.assign("/login");
+      return;
+    }
+    if (!result.ok) throw new Error(await responseError(result, "Could not retry the upload."));
+  } catch (failure) {
+    showError(error, failure.message);
+  }
+  refresh("uploadChanged");
+});
+
 const deleteDialog = document.querySelector("#delete-dialog");
 document.body.addEventListener("click", (event) => {
   const button = event.target.closest("[data-delete]");

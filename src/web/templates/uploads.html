@@ -15,9 +15,11 @@
       "scanned_pdf":"This PDF is a scan. Upload a PDF with selectable text.",
       "not_english":"This PDF is not in English. Only English PDFs are supported.",
       "job_timeout":"Indexing took too long.",
+      "worker_failed":"Indexing stopped unexpectedly.",
       "job_memory_limit":"Indexing exceeded its memory limit.",
       "document_missing":"This document no longer exists."
-    }.get(job.error_code, "Indexing failed. Try uploading again.") }}</p>
+    }.get(job.error_code, "Indexing failed. Try uploading again.") }}
+      {% if job.can_retry %}<button type="button" class="quiet" data-retry="{{ job.id }}">Retry</button>{% endif %}</p>
     {% endif %}
   </div>
   {% else %}
