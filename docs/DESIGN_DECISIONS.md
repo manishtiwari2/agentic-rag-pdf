@@ -4119,3 +4119,86 @@ questions after the change, down from 27.
 The paired bootstrap used 2,000 samples with seed 42. Each interval includes
 zero. The coverage rule is lexical, so paraphrased evidence can send a draft
 to the agentic loop. Adaptive remains opt-in.
+
+## DD-095. Use Qwen3-VL-4B-Instruct for answers and figure captions
+
+**Decision.** Run Qwen3-VL-4B-Instruct (Apache-2.0) through Ollama at q4 for
+both answers and figure captions.
+
+**Why.** One model handles text and images, and it fits laptop RAM and a T4.
+
+**Alternatives.** Keep Qwen3-4B and add a separate vision model; Gemma-4-E4B
+(the model in sir's notebook); Qwen2.5-VL-3B (non-commercial licence).
+
+**How it is checked.** Dev paired bootstrap against Qwen3-4B, accuracy on the
+figure questions, and measured VRAM and RAM.
+
+## DD-096. Parse tables with Docling
+
+**Decision.** Use Docling (MIT, TableFormer) for tables, with OCR off.
+pdfplumber stays as the fallback.
+
+**Why.** Borderless and merged-cell tables and table captions are weak with
+pdfplumber. Docling has no AGPL code.
+
+**Alternatives.** Improve pdfplumber; unstructured `hi_res`.
+
+**How it is checked.** Cell-level match on four fixture tables, table-question
+accuracy on the final test set, and the model licence confirmed. Adding the
+package needs Manish's approval first (`docs/ai/DEPENDENCIES.md`).
+
+## DD-097. Caption figures once, at ingestion
+
+**Decision.** Caption each figure once when the PDF is ingested and store the
+result as a `figure` chunk. Skip decorative images. No image is sent at answer
+time.
+
+**Why.** Questions stay cheap, and normal retrieval and page citations keep
+working.
+
+**Alternatives.** Send page images at query time; ignore images.
+
+**How it is checked.** At least 20 figure questions in the final test set, and
+the ingest time per figure on the laptop.
+
+## DD-098. Demo on a laptop, benchmark on a free T4
+
+**Decision.** Demo on a 16 GB laptop CPU (the Intel iGPU is unused). Run the
+benchmark on a free Kaggle T4, with Colab as backup. The DD-024 T4 budget stays.
+
+**Why.** It costs nothing and gives a real offline demo.
+
+**Alternatives.** A paid L4 or A10G.
+
+**How it is checked.** Laptop RAM peak at or below 12 GB, and p50 latency
+reported. CPU and GPU numbers are never mixed.
+
+## DD-099. Build a new final test set
+
+**Decision.** Add `benchmark-final/` with human-written gold answers and gold
+pages. Score deterministically, and audit 20% by hand. The old `benchmark/`
+folder is not changed.
+
+**Why.** The old set has no figure questions and uses a same-model judge.
+
+**Alternatives.** LLM-written questions; reuse the old set.
+
+**How it is checked.** A checker like `validate-benchmark`, and the licence
+recorded for every PDF.
+
+## DD-100. Reject scanned PDFs; OCR is off by default
+
+**Decision.** `IngestionConfig.ocr` defaults to `False`. A scanned PDF is
+refused with `ScannedPDFError`, and the API reports the error code
+`scanned_pdf`. The OCR code stays behind the flag (`--ocr` on the CLI) but is
+not used by the product.
+
+**Why.** The brief says no scanned PDFs. This reverses the default set in
+DD-067. The scanned-PDF detector from DD-067 is reused as it is.
+
+**Alternatives.** Keep OCR on by default.
+
+**How it is checked.** Tests: the default config rejects a scanned PDF, a
+text PDF still parses, a scanned upload ends as `failed` with
+`scanned_pdf`, and OCR still works when switched on. A PDF with only a few
+scanned pages is still accepted; only a mostly scanned file is refused.

@@ -46,15 +46,11 @@ class TestIndexing:
         with pytest.raises(IndexNotBuiltError, match="index"):
             DenseRAGPipeline(offline_config).ask("anything")
 
-    def test_scanned_pdf_with_ocr_off_fails_at_indexing(self, offline_config, tmp_path):
+    def test_scanned_pdf_is_rejected_at_indexing_by_default(self, offline_config, tmp_path):
         path = tmp_path / "scan.pdf"
         path.write_bytes(pdfs.scanned_pdf(3))
-        config = dataclasses.replace(
-            offline_config,
-            ingestion=dataclasses.replace(offline_config.ingestion, ocr=False),
-        )
         with pytest.raises(ScannedPDFError, match="OCR is switched off"):
-            DenseRAGPipeline(config).index(path)
+            DenseRAGPipeline(offline_config).index(path)
 
 
 class TestAnswering:

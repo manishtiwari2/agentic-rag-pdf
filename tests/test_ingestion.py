@@ -60,14 +60,18 @@ class TestEmptyPages:
 
 
 class TestFailureModes:
-    def test_scanned_pdf_with_ocr_off_raises_with_an_actionable_message(self, make_parser):
+    def test_scanned_pdf_is_rejected_by_default_with_an_actionable_message(self, make_parser):
         with pytest.raises(ScannedPDFError) as excinfo:
-            make_parser(ocr=False).parse_bytes(pdfs.scanned_pdf(3), "scan.pdf")
+            make_parser().parse_bytes(pdfs.scanned_pdf(3), "scan.pdf")
         message = str(excinfo.value)
         assert "scanned" in message.lower() or "image-only" in message.lower()
         assert "OCR is switched off" in message  # says why nothing was read
-        assert "--no-ocr" in message  # and what to do about it
+        assert "selectable text" in message  # and what to do about it
         assert "3 of 3 pages" in message  # says what it saw
+
+    def test_a_text_pdf_still_parses_with_the_default_config(self, make_parser):
+        document = make_parser().parse_bytes(pdfs.multipage_pdf(2), "text.pdf")
+        assert document.page_count == 2 and document.total_chars > 0
 
     def test_encrypted_pdf_raises_without_a_password(self, parser):
         with pytest.raises(EncryptedPDFError, match="password"):
@@ -103,7 +107,7 @@ class TestFailureModes:
 
     def test_ocr_page_limit_precedes_rendering(self, make_parser):
         with pytest.raises(PDFReadError, match="1-page OCR limit"):
-            make_parser(max_ocr_pages=1).parse_bytes(pdfs.scanned_pdf(2), "scan.pdf")
+            make_parser(ocr=True, max_ocr_pages=1).parse_bytes(pdfs.scanned_pdf(2), "scan.pdf")
 
     def test_blank_pdf_raises(self, parser):
         with pytest.raises(EmptyDocumentError):

@@ -21,13 +21,15 @@ def limit_memory() -> None:
 
 
 def _process_job(service, owner, job_id) -> int:
-    from ..errors import IngestionError, LibraryItemNotFound, StorageError
+    from ..errors import IngestionError, LibraryItemNotFound, ScannedPDFError, StorageError
     from ..request_log import request_scope
 
     try:
         with request_scope("ingestion job"):
             try:
                 service.process(owner, job_id)
+            except ScannedPDFError:
+                service.fail(owner, job_id, "scanned_pdf")
             except IngestionError:
                 service.fail(owner, job_id, "invalid_pdf")
             except LibraryItemNotFound:

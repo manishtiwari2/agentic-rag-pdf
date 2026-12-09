@@ -37,8 +37,8 @@ class ScannedPDFError(IngestionError):
 
     Raised instead of returning a near-empty Document, because an empty
     document silently produces confident nonsense several layers later. With
-    OCR on (the default, DD-067) it means OCR found too little text as well;
-    with OCR off, that OCR was not tried.
+    OCR off (the default, DD-100) the file is rejected as a scan; with OCR on
+    (DD-067) it means OCR found too little text as well.
     """
 
 

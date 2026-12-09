@@ -218,10 +218,9 @@ class IngestionConfig:
     #: ...and the whole document yielded fewer than this many characters.
     min_document_chars: int = 200
 
-    # OCR (DD-067). On in every preset: "any uploaded PDF" includes scanned
-    # ones. Only a page with images and no text layer at all is OCR'd, so a
-    # PDF with text on every page parses exactly as it would with OCR off.
-    ocr: bool = True
+    # OCR (DD-067). Off by default: scanned PDFs are rejected (DD-100). When on,
+    # only a page with images and no text layer at all is OCR'd.
+    ocr: bool = False
     #: Tesseract language codes, joined with "+" (for example ``"eng+deu"``).
     ocr_languages: str = "eng"
     #: Render resolution for OCR, in DPI; 300 is what Tesseract is tuned for.

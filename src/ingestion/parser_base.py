@@ -327,11 +327,9 @@ class BaseParser(ABC):
                 f"{document.source_name} appears to be a scanned or image-only "
                 f"PDF: {len(image_only)} of {page_count} pages contain images but "
                 f"no extractable text layer (the whole document yielded "
-                f"{total_chars} characters), and OCR is switched off. This system "
-                "reads text, not pixels, so indexing it would produce empty or "
-                "nonsensical answers. Turn OCR back on (drop --no-ocr, or "
-                "IngestionConfig(ocr=True), the default), or run OCR first, for "
-                "example `ocrmypdf input.pdf output.pdf`, then ingest the OCR'd file."
+                f"{total_chars} characters), and OCR is switched off. Scanned PDFs "
+                "are not supported: upload a PDF with selectable text. To try OCR "
+                "anyway, pass --ocr or IngestionConfig(ocr=True)."
             )
 
         if total_chars == 0:
