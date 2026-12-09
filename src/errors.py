@@ -42,6 +42,10 @@ class ScannedPDFError(IngestionError):
     """
 
 
+class NotEnglishError(IngestionError):
+    """The PDF text does not look like English, which is the only language supported (DD-101)."""
+
+
 class OCRUnavailableError(IngestionError):
     """A page needs OCR, but pytesseract or the Tesseract binary is missing.
 

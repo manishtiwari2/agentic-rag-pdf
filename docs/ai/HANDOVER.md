@@ -1,10 +1,11 @@
 # Handover (keep to 15 lines; overwrite each session)
 
 - Updated 2026-12-09. Goal: final product for sir, due 27 Dec 2026. Plan: `docs/prompts/final-product.md`.
-- Done on branch `feat/input-gate` (not pushed): DD-095..DD-100 in `docs/DESIGN_DECISIONS.md`; F1 task 1 (reject scanned PDFs).
-- F1 task 1: `IngestionConfig.ocr` now `False` (DD-100); `--no-ocr` replaced by `--ocr`; error code `scanned_pdf` in `src/api/ingest_job.py`, `src/api/errors.py`, `src/web/templates/uploads.html`.
-- Tests: new `tests/test_scanned_gate.py`; OCR tests now pass `ocr=True` explicitly.
-- Gap: `pgvector` is not installed in this venv, so `tests/test_postgres_library.py` and DB tests did not run here.
-- Next step: Manish approves the push, then PR. After merge: DIFFS.md and MODELS.md lines. Then F1 task 2 (`not_english`).
-- Key files: `src/config.py`, `src/ingestion/parser_base.py`, `src/api/ingest_job.py`, `tests/test_scanned_gate.py`.
-- Commands: `python -m pytest -o addopts= -q tests/test_scanned_gate.py tests/test_ingestion.py tests/test_ocr.py tests/test_cli.py tests/test_pipeline.py`, `python -m src.cli validate-benchmark`.
+- Merged: PR #69 (F1 task 1, scanned PDFs rejected, DD-095..DD-100), PR #70 (log).
+- F1 task 2 on branch `feat/not-english` (not pushed): English-only check, error code `not_english`, DD-101.
+- How: `src/ingestion/language.py` counts "the"/"ing"/"and" per letter; below 0.01 on 500+ letters is refused (`parser_base.py`). A word-list check failed on `doc4.pdf` (no spaces), so DD-101 differs from the plan.
+- New fields in `IngestionConfig`: `min_english_rate`, `min_letters_for_language_check`. Run fingerprints change.
+- Tests: `tests/test_language.py`, `tests/test_scanned_gate.py`. `pgvector` is missing in this venv, so `tests/test_postgres_library.py` does not load.
+- Next step: Manish approves push and PR. After merge: DIFFS.md and MODELS.md lines. Then F1 task 3 (UI reason shown, retry for transient codes).
+- Key files: `src/ingestion/language.py`, `src/ingestion/parser_base.py`, `src/config.py`, `src/api/ingest_job.py`, `src/web/templates/uploads.html`.
+- Commands: `python -m pytest -o addopts= -q tests/test_language.py tests/test_scanned_gate.py tests/test_ingestion.py`, `python -m src.cli validate-benchmark`.

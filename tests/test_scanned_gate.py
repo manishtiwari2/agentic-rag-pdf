@@ -1,4 +1,4 @@
-"""A scanned PDF is rejected with the stable error code `scanned_pdf` (DD-100)."""
+"""Rejected PDFs get a stable error code: `scanned_pdf` (DD-100), `not_english` (DD-101)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import pytest
 
 from src.api.errors import public_error
 from src.api.ingest_job import _process_job
-from src.errors import IngestionError, ScannedPDFError
+from src.errors import IngestionError, NotEnglishError, ScannedPDFError
 
 
 class FakeService:
@@ -24,7 +24,11 @@ class FakeService:
 
 @pytest.mark.parametrize(
     ("error", "code"),
-    [(ScannedPDFError("scan"), "scanned_pdf"), (IngestionError("bad"), "invalid_pdf")],
+    [
+        (ScannedPDFError("scan"), "scanned_pdf"),
+        (NotEnglishError("de"), "not_english"),
+        (IngestionError("bad"), "invalid_pdf"),
+    ],
 )
 def test_the_worker_stores_the_error_code(error, code):
     service = FakeService(error)
@@ -32,7 +36,14 @@ def test_the_worker_stores_the_error_code(error, code):
     assert service.failed == [code]
 
 
-def test_the_api_reports_a_scan_as_422_scanned_pdf():
-    error = public_error(ScannedPDFError("scan"))
-    assert (error.status, error.code) == (422, "scanned_pdf")
-    assert public_error(IngestionError("bad")).code == "invalid_pdf"
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (ScannedPDFError("scan"), "scanned_pdf"),
+        (NotEnglishError("de"), "not_english"),
+        (IngestionError("bad"), "invalid_pdf"),
+    ],
+)
+def test_the_api_reports_the_error_as_422(error, code):
+    public = public_error(error)
+    assert (public.status, public.code) == (422, code)

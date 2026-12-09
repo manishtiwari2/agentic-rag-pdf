@@ -4202,3 +4202,28 @@ DD-067. The scanned-PDF detector from DD-067 is reused as it is.
 text PDF still parses, a scanned upload ends as `failed` with
 `scanned_pdf`, and OCR still works when switched on. A PDF with only a few
 scanned pages is still accepted; only a mostly scanned file is refused.
+
+## DD-101. Reject non-English PDFs by counting English letter groups
+
+**Decision.** After parsing, count the letter groups "the", "ing" and "and"
+per letter in the whole document. A document below 0.01 is refused with
+`NotEnglishError`, and the API reports the error code `not_english`. A
+document with fewer than 500 letters is too short to judge and is accepted.
+Both limits are in `IngestionConfig`. No language-detection package is added.
+
+**Why.** The brief says English only. The plan suggested a stopword ratio, but
+it wrongly refused `doc4.pdf`, an English file whose extracted text has no
+spaces (ratio 0.009). Letter groups still work when spaces are missing.
+
+**Alternatives.** A stopword-ratio check; a package such as `langdetect`
+(needs approval, and is weak on short text).
+
+**How it is checked.** Whole-document scores: the five benchmark PDFs score
+0.020 to 0.032, and German, French, Spanish, Hindi and Hinglish samples score
+0.0035 or less. Tests cover a German PDF, an English PDF, English without
+spaces, a short document, Hindi and Chinese text, and the worker and API
+error codes.
+
+**Limits.** A document that mixes a lot of English into another language can
+pass. A very short or number-only document is not judged. The check does not
+tell which language the file is in.

@@ -218,6 +218,12 @@ class IngestionConfig:
     #: ...and the whole document yielded fewer than this many characters.
     min_document_chars: int = 200
 
+    # English-only check (DD-101). English text scores 0.02 or more and other
+    # languages 0.004 or less, so 0.01 sits well between them. A document with
+    # fewer letters than the minimum is too short to judge and is accepted.
+    min_english_rate: float = 0.01
+    min_letters_for_language_check: int = 500
+
     # OCR (DD-067). Off by default: scanned PDFs are rejected (DD-100). When on,
     # only a page with images and no text layer at all is OCR'd.
     ocr: bool = False
@@ -237,6 +243,7 @@ class IngestionConfig:
             "max_ocr_pages",
             "max_ocr_pixels",
             "ocr_resolution",
+            "min_letters_for_language_check",
         ):
             value = getattr(self, name)
             if type(value) is not int or value <= 0:
