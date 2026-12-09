@@ -5,6 +5,7 @@ from ..errors import (
     GenerationError,
     IngestionError,
     LibraryItemNotFound,
+    NotEnglishError,
     ScannedPDFError,
     StorageError,
 )
@@ -29,6 +30,8 @@ def public_error(exc: Exception) -> ApiError:
         return ApiError(503, "model_unavailable", "The model service could not answer.")
     if isinstance(exc, ScannedPDFError):
         return ApiError(422, "scanned_pdf", "This PDF is a scan. Upload a PDF with selectable text.")
+    if isinstance(exc, NotEnglishError):
+        return ApiError(422, "not_english", "This PDF is not in English. Only English PDFs are supported.")
     if isinstance(exc, IngestionError):
         return ApiError(422, "invalid_pdf", "The PDF could not be accepted.")
     return ApiError(500, "internal_error", "The request could not be completed.")

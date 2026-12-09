@@ -154,6 +154,14 @@ def blank_pdf(pages: int = 2) -> bytes:
     return _write(doc)
 
 
+def text_pdf(text: str, pages: int = 2) -> bytes:
+    """Every page carries ``text`` (Latin-1 characters only)."""
+    doc = _new()
+    for _ in range(pages):
+        doc.new_page().insert_textbox(pymupdf.Rect(72, 100, 520, 700), text, fontsize=11)
+    return _write(doc)
+
+
 def structured_pdf() -> bytes:
     """A document with headings, paragraphs, a table, and a page-spanning paragraph."""
     doc = _new()

@@ -18,9 +18,10 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
 from ..config import IngestionConfig
-from ..errors import EmptyDocumentError, PDFReadError, ScannedPDFError
+from ..errors import EmptyDocumentError, NotEnglishError, PDFReadError, ScannedPDFError
 from ..request_log import request_scope
 from .document import Block, BlockKind, Document, Page, make_document_id
+from .language import english_stats
 from .ocr import OcrEngine, build_ocr_engine
 from .render import render_page_images
 from .normalization import (
@@ -290,7 +291,7 @@ class BaseParser(ABC):
     def _check_extractable(
         self, document: Document, raw_pages: list[RawPage], ocr_pages: list[int] = ()
     ) -> None:
-        """Fail loudly on a scanned or blank PDF.
+        """Fail loudly on a scanned, blank or non-English PDF (DD-101).
 
         EXPERIMENT_PLAN.md section 2 makes this a Phase 1 exit criterion: a
         scanned PDF must produce a clear error, not garbage. With OCR on, a
@@ -337,6 +338,14 @@ class BaseParser(ABC):
                 f"{document.source_name} has {page_count} page(s) but no "
                 "extractable text and no images. The file may be corrupt, or its "
                 "content may be vector graphics only."
+            )
+
+        letters, rate = english_stats("\n".join(p.text for p in document.pages))
+        if letters >= cfg.min_letters_for_language_check and rate < cfg.min_english_rate:
+            raise NotEnglishError(
+                f"{document.source_name} does not look like English text. Only English "
+                "PDFs are supported, so indexing it would give unreliable answers. "
+                "Upload an English PDF."
             )
 
 
