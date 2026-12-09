@@ -1,11 +1,10 @@
 # Handover (keep to 15 lines; overwrite each session)
 
-- Updated 2026-11-29. P8 merged as PR #65 at `e4eb72c`. The GPU smoke and model-backed benchmark are deferred. Their preparation is on `docs/gpu-validation`.
-- `fix/adaptive-premise` addresses bug #14. The adaptive first pass checks the text of resolved citations using existing term and number coverage before it verifies the draft.
-- Failed coverage routes to the existing agentic loop. Tests cover missing history, an uncited passage that can repair the draft, and a valid first pass. See DD-094 and `tests/test_agentic.py`.
-- `python -m pytest -o addopts= -q tests/test_agentic.py tests/test_conflicts.py -k 'adaptive or evidence'` returned 18 passed on both Python 3.10 and 3.13. Ruff, the mypy baseline, and Bandit passed.
-- Run `python -m src.cli run-benchmark --offline --system adaptive --split dev --out <fresh-dir>` on `e4eb72c` and the fix. Use `python -m src.cli compare-runs --baseline <before> --system <after> --split dev` for paired intervals.
-- Both offline runs finished 33 dev questions. q057 now refuses, and all seven previously correct answers stayed correct. q061 went from a wrong answer to an extra refusal.
-- `python -m src.cli validate-benchmark` returned `Benchmark OK.` After `docker info`, `python -m pytest --require-integration tests/test_api.py tests/test_postgres_library.py` returned 18 passed.
-- `docker build --tag agentic-pdf-rag:adaptive-premise-ci .` and `python -m pytest tests/test_docker_image.py` with `RAG_TEST_DOCKER_IMAGE=agentic-pdf-rag:adaptive-premise-ci` passed.
-- `python -m pytest -o addopts= -q --ignore=tests/test_api.py --ignore=tests/test_postgres_library.py --ignore=tests/test_docker_image.py` returned 850 passed, with the host OCR test skipped for absent Tesseract. The three test runs cover the suite.
+- Updated 2026-12-09. Goal: final product for sir, due 27 Dec 2026 (local, English only, no scanned PDFs, tables and images parsed, no cloud LLM, funder pitch).
+- Done: gap audit of sir's notebook and `source/final-common-production-plan.md` against `main` at `d7440c7`. Plan written to `docs/prompts/final-product.md` on branch `docs/final-product-plan` (not committed yet).
+- Decisions: Qwen3-VL-4B for answers and figure captions, Docling for tables (dependency not yet approved), 16 GB laptop demo, Kaggle/Colab T4 for benchmark runs.
+- DD-095..DD-099 are drafted in the plan file. They are not yet in `docs/DESIGN_DECISIONS.md`.
+- Previous state: P1-P8 merged; adaptive-premise fix merged as PR #66. GPU smoke and model-backed benchmark still deferred (`docs/gpu-validation`).
+- Next step: commit the plan, then give `docs/prompts/final-product.md` to Sonnet. Start with the DD entries, then F1 task 1 (reject scanned PDFs) on `feat/input-gate`.
+- Key files: `docs/prompts/final-product.md`, `src/ingestion/parser_base.py`, `src/ingestion/parser.py`, `src/config.py`, `src/api/llm.py`.
+- Commands: `python -m pytest -o addopts= -q <targeted tests>`, `python -m src.cli validate-benchmark`, `python -m src.cli run-benchmark --offline --split dev --out <fresh-dir>`.
