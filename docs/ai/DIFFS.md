@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-09 | #69 | 082c804 | Reject scanned PDFs (`scanned_pdf`), OCR off by default, DD-095 to DD-100 | Manish |
 | 2026-12-09 | #67 | 00f3345 | Final product gap audit, phase plan and draft DD-095 to DD-099 | Manish |
 | 2026-11-28 | #64 | 9c313c0 | Docker deployment, pinned models and dependencies, and PostgreSQL recovery | Manish |
 | 2026-11-28 | #63 | 80a6cae | Reused ingestion process, batched embeddings, cached and streamed verified answers, and latency metrics | Manish |
