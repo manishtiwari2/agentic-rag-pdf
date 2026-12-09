@@ -8,6 +8,7 @@ Add a row per merged PR. If no AI was used, write "none". A human
 
 | Date | PR / task | Subsystem | AI tool and model | Human reviewer |
 |---|---|---|---|---|
+| 2026-12-09 | #71 | Input gate: non-English PDF rejection, DD-101 | Claude Code, Sonnet 5.5 | Manish |
 | 2026-12-09 | #69 | Input gate: scanned PDF rejection, DD-095 to DD-100 | Claude Code, Sonnet 5.5 | Manish |
 | 2026-12-09 | #67 | Final product plan (docs only) | Claude Code, Opus 5.5 | Manish |
 | 2026-11-28 | #64 | Docker deployment and PostgreSQL recovery | Codex, GPT-6.2 | Manish |
