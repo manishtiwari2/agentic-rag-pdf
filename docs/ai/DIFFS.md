@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-09 | #73 | 685b1a0 | Retry for uploads that failed from `job_timeout` or `worker_failed`, DD-102 | Manish |
 | 2026-12-09 | #71 | 9cfd5ea | Reject non-English PDFs (`not_english`), English letter-group check, DD-101 | Manish |
 | 2026-12-09 | #69 | 082c804 | Reject scanned PDFs (`scanned_pdf`), OCR off by default, DD-095 to DD-100 | Manish |
 | 2026-12-09 | #67 | 00f3345 | Final product gap audit, phase plan and draft DD-095 to DD-099 | Manish |
