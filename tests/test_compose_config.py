@@ -8,6 +8,16 @@ from pathlib import Path
 
 import pytest
 
+from src.api.settings import Settings
+from src.config import (
+    MODEL_REGISTRY,
+    MODEL_VRAM_BUDGET_GB,
+    QWEN3_VL_MODEL,
+    QWEN3_VL_REVISION,
+    GenerationConfig,
+    RAGConfig,
+)
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -79,6 +89,19 @@ def test_vllm_profile_replaces_ollama_with_the_same_served_alias(compose_config)
         assert environment["LLM_BASE_URL"] == "http://vllm:8000/v1"
         assert environment["LLM_MODEL"] == model_args[model_args.index("--served-model-name") + 1]
         assert environment["LLM_MODEL_REVISION"] == model_args[model_args.index("--revision") + 1]
+
+
+def test_qwen3_vl_model_and_revision_match_everywhere():
+    info = MODEL_REGISTRY[QWEN3_VL_MODEL]
+    assert info.commercial_use and info.license == "apache-2.0"
+    config = RAGConfig(generation=GenerationConfig(model_id=QWEN3_VL_MODEL)).validate()
+    assert config.estimate_vram_gb() <= MODEL_VRAM_BUDGET_GB
+    assert len(QWEN3_VL_REVISION) == 40
+    vllm = (ROOT / "docker-compose.vllm.yml").read_text(encoding="utf-8")
+    assert QWEN3_VL_MODEL in vllm and QWEN3_VL_REVISION in vllm
+    tag = Settings.llm_model
+    assert tag in vllm and tag in (ROOT / ".env.example").read_text(encoding="utf-8")
+    assert tag in (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
 
 
 def test_compose_requires_an_app_password(compose_config):

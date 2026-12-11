@@ -50,6 +50,10 @@ class ModelInfo:
     note: str = ""
 
 
+#: Served by Ollama and vLLM for the API (DD-103). The CLI loader cannot load it yet.
+QWEN3_VL_MODEL = "Qwen/Qwen3-VL-4B-Instruct"
+QWEN3_VL_REVISION = "ebb281ec70b05090aa6165b016eac8ec08e71b17"
+
 MODEL_REGISTRY: dict[str, ModelInfo] = {
     "Qwen/Qwen3-4B-Instruct-2507": ModelInfo(
         model_id="Qwen/Qwen3-4B-Instruct-2507",
@@ -58,6 +62,14 @@ MODEL_REGISTRY: dict[str, ModelInfo] = {
         commercial_use=True,
         vram_gb=8.0,
         note="bf16 estimate. Around 2.5 GB at 4-bit NF4.",
+    ),
+    QWEN3_VL_MODEL: ModelInfo(
+        model_id=QWEN3_VL_MODEL,
+        role="generation",
+        license="apache-2.0",
+        commercial_use=True,
+        vram_gb=9.0,
+        note="DD-103: text and image. bf16 estimate. Around 2.9 GB at 4-bit.",
     ),
     "Qwen/Qwen2.5-1.5B-Instruct": ModelInfo(
         model_id="Qwen/Qwen2.5-1.5B-Instruct",
@@ -770,7 +782,8 @@ class RAGConfig:
             raise ConfigurationError(
                 f"{gen.model_id} is released under '{gen.license}', which permits "
                 "research/non-commercial use only, so it must not be the default "
-                "generator (DD-024). Use Qwen/Qwen3-4B-Instruct-2507, or "
+                "generator (DD-024). Use Qwen/Qwen3-4B-Instruct-2507, "
+                f"{QWEN3_VL_MODEL}, or "
                 "Qwen/Qwen2.5-1.5B-Instruct for the low-memory preset. To "
                 "benchmark it deliberately, set "
                 "generation.allow_non_commercial_model=True and record the "

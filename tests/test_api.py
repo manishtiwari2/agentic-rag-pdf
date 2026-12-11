@@ -3,6 +3,7 @@
 # ruff: noqa: E402
 
 import asyncio
+import base64
 import json
 import socket
 from dataclasses import replace
@@ -573,6 +574,67 @@ def test_remote_backend_never_returns_a_partial_answer():
         backend.client = mock
         with pytest.raises(GenerationError, match="complete answer"):
             backend.generate("system", "prompt")
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"pixels"
+
+
+def backend_with(handler):
+    backend = RemoteBackend(GenerationConfig(model_id="local-model"), "http://model/v1", "local")
+    backend.client.close()
+    backend.client = OpenAI(
+        base_url="http://model/v1", api_key="local", max_retries=0,
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    return backend
+
+
+def test_remote_backend_text_call_keeps_a_plain_string_message():
+    calls = []
+
+    def handle(request):
+        calls.append(json.loads(request.content))
+        return completion_stream()
+
+    assert backend_with(handle).generate("system", "prompt") == "answer"
+    assert calls[0]["messages"][1] == {"role": "user", "content": "prompt"}
+
+
+@pytest.mark.parametrize(
+    ("image", "mime"), [(PNG, "image/png"), (b"\xff\xd8\xff\xe0jpeg", "image/jpeg")]
+)
+def test_remote_backend_sends_an_image_as_a_base64_data_url(image, mime):
+    calls = []
+
+    def handle(request):
+        calls.append(json.loads(request.content))
+        return completion_stream()
+
+    assert backend_with(handle).generate("system", "describe", image=image) == "answer"
+    text, picture = calls[0]["messages"][1]["content"]
+    assert text == {"type": "text", "text": "describe"}
+    assert picture["image_url"]["url"] == f"data:{mime};base64,{base64.b64encode(image).decode()}"
+
+
+@pytest.mark.parametrize("image", [b"", b"GIF89a-not-supported"])
+def test_remote_backend_rejects_an_unsupported_image_before_any_request(image):
+    def handle(request):
+        raise AssertionError("no request expected")
+
+    with pytest.raises(GenerationError, match="PNG or JPEG"):
+        backend_with(handle).generate("system", "describe", image=image)
+
+
+def test_remote_backend_does_not_retry_when_the_server_rejects_an_image():
+    calls = []
+
+    def handle(request):
+        calls.append(request)
+        return httpx.Response(400, json={"error": {"message": "model has no vision"}})
+
+    with pytest.raises(GenerationError, match="could not answer"):
+        backend_with(handle).generate("system", "describe", image=PNG)
+    assert len(calls) == 1
 
 
 def test_worker_terminates_a_job_that_exceeds_its_deadline(monkeypatch):
