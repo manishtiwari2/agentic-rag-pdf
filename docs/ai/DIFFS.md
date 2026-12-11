@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-11 | #78 | bf2f677 | Qwen3-VL-4B pinned (Ollama tag, HF revision), `RemoteBackend` sends one image, DD-103 | Manish |
 | 2026-12-09 | #75 | 3a071bc | Docling table parser (`ingestion.parser="docling"`), pdfplumber text and fallback, DD-096 | Manish |
 | 2026-12-09 | #73 | 685b1a0 | Retry for uploads that failed from `job_timeout` or `worker_failed`, DD-102 | Manish |
 | 2026-12-09 | #71 | 9cfd5ea | Reject non-English PDFs (`not_english`), English letter-group check, DD-101 | Manish |
