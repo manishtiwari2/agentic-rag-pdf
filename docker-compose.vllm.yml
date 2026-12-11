@@ -1,6 +1,6 @@
 x-vllm-environment: &vllm-environment
   LLM_BASE_URL: http://vllm:8000/v1
-  LLM_MODEL_REVISION: ${VLLM_MODEL_REVISION:-cdbee75f17c01a7cc42f958dc650907174af0554}
+  LLM_MODEL_REVISION: ${VLLM_MODEL_REVISION:-ebb281ec70b05090aa6165b016eac8ec08e71b17}
 
 services:
   api:
@@ -27,13 +27,13 @@ services:
       HF_TOKEN: ${HF_TOKEN:-}
     command:
       - --model
-      - ${VLLM_MODEL:-Qwen/Qwen3-4B-Instruct-2507}
+      - ${VLLM_MODEL:-Qwen/Qwen3-VL-4B-Instruct}
       - --revision
-      - ${VLLM_MODEL_REVISION:-cdbee75f17c01a7cc42f958dc650907174af0554}
+      - ${VLLM_MODEL_REVISION:-ebb281ec70b05090aa6165b016eac8ec08e71b17}
       - --tokenizer-revision
-      - ${VLLM_MODEL_REVISION:-cdbee75f17c01a7cc42f958dc650907174af0554}
+      - ${VLLM_MODEL_REVISION:-ebb281ec70b05090aa6165b016eac8ec08e71b17}
       - --served-model-name
-      - ${LLM_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
+      - ${LLM_MODEL:-qwen3-vl:4b-instruct-q4_K_M}
       - --dtype
       - float16
       - --max-model-len

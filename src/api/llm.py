@@ -1,5 +1,6 @@
 """Shared client for an OpenAI-compatible inference server."""
 
+from base64 import b64encode
 from threading import BoundedSemaphore
 from time import sleep
 
@@ -9,6 +10,17 @@ from openai import APIConnectionError, APIError, APIStatusError, OpenAI
 from ..config import GenerationConfig
 from ..deadlines import remaining_seconds, run_bounded
 from ..errors import GenerationError
+
+
+_IMAGE_TYPES = {b"\x89PNG\r\n\x1a\n": "image/png", b"\xff\xd8\xff": "image/jpeg"}
+
+
+def _with_image(text: str, image: bytes) -> list[dict]:
+    mime = next((m for magic, m in _IMAGE_TYPES.items() if image.startswith(magic)), None)
+    if mime is None:
+        raise GenerationError("The image must be a PNG or JPEG file.")
+    url = f"data:{mime};base64,{b64encode(image).decode()}"
+    return [{"type": "text", "text": text}, {"type": "image_url", "image_url": {"url": url}}]
 
 
 class RemoteBackend:
@@ -23,18 +35,19 @@ class RemoteBackend:
         models = self.client.with_options(timeout=3).models.list()
         return any(model.id == self.config.model_id for model in models.data)
 
-    def generate(self, system_prompt: str, user_prompt: str) -> str:
+    def generate(self, system_prompt: str, user_prompt: str, image: bytes | None = None) -> str:
+        content = user_prompt if image is None else _with_image(user_prompt, image)
         return run_bounded(
             "Model call", self.config.call_timeout_s, self._slots,
-            lambda: self._generate(system_prompt, user_prompt),
+            lambda: self._generate(system_prompt, content),
         )
 
-    def _generate(self, system_prompt: str, user_prompt: str) -> str:
+    def _generate(self, system_prompt: str, user_content: str | list[dict]) -> str:
         for attempt in range(3):
             try:
                 stream = self.client.with_options(timeout=min(20, remaining_seconds())).chat.completions.create(
                     model=self.config.model_id,
-                    messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}],
+                    messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": user_content}],
                     temperature=self.config.temperature, max_tokens=self.config.max_new_tokens, stream=True,
                 )
                 with stream:

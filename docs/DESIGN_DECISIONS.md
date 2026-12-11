@@ -4258,3 +4258,30 @@ file uploaded again re-queues the job, and an old failed PDF is cleared.
 **Limits.** A kept PDF counts toward the 10-job queue limit and the storage
 quota for up to 24 hours. The clean-up runs on the next upload by that user,
 not on a timer.
+
+## DD-103. Pin Qwen3-VL-4B-Instruct and send images as base64
+
+**Decision.** The API default model is Qwen3-VL-4B-Instruct (DD-095). Ollama
+tag `qwen3-vl:4b-instruct-q4_K_M`; Hugging Face revision
+`ebb281ec70b05090aa6165b016eac8ec08e71b17` (`QWEN3_VL_REVISION`) for vLLM. The
+model is in `MODEL_REGISTRY` (Apache-2.0, 9.0 GB bf16 estimate, about 2.9 GB at
+4-bit), so the licence guard and VRAM check cover it. `RemoteBackend.generate`
+takes an optional PNG or JPEG and sends it as a base64 `image_url` data URL.
+Without an image the message is the same plain string as before. No
+`trust_remote_code`.
+
+**Why.** One local model for answers and figure captions (F3). The data URL
+works with the Ollama OpenAI endpoint, so no new package is needed.
+
+**Alternatives.** Keep Qwen3-4B and add a second vision model; upload the image
+to a file store and send a link.
+
+**How it is checked.** `tests/test_api.py` (text message unchanged, image
+payload, unsupported image, server 400 not retried) and
+`tests/test_compose_config.py` (the pins match everywhere). The dev smoke run
+is compared with `compare-runs`.
+
+**Limits.** `HuggingFaceBackend` uses `AutoModelForCausalLM` and cannot load
+this model, so `DEFAULT_GENERATION_MODEL` for the CLI and Kaggle stays
+Qwen3-4B-Instruct-2507. The Ollama tag is not pinned by digest yet. No real
+Qwen3-VL benchmark run has been made.

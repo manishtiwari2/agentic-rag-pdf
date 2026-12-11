@@ -19,7 +19,7 @@ class Settings:
     code_version: str
     offline: bool = False
     llm_base_url: str = "http://ollama:11434/v1"
-    llm_model: str = "qwen3:4b-instruct-2507-q4_K_M"
+    llm_model: str = "qwen3-vl:4b-instruct-q4_K_M"
     llm_api_key: str = ""
     cors_origins: tuple[str, ...] = ()
     session_seconds: int = 12 * 60 * 60
