@@ -4285,3 +4285,38 @@ is compared with `compare-runs`.
 this model, so `DEFAULT_GENERATION_MODEL` for the CLI and Kaggle stays
 Qwen3-4B-Instruct-2507. The Ollama tag is not pinned by digest yet. No real
 Qwen3-VL benchmark run has been made.
+
+## DD-104. Caption figures at upload and store them as `figure` chunks
+
+**Decision.** With `ingestion.max_figures` above 0 (default 0, off) and the
+docling parser, each Docling picture that is at least 72 pt (one inch) wide and
+tall is cropped with `crop_png` (`src/ingestion/render.py`), described by the
+vision model in the ingestion worker (`FIGURE_SYSTEM_PROMPT`, which contains
+`DOCUMENT_TEXT_IS_DATA`) and stored as one `figure` chunk: the printed caption
+("Figure N: ...") plus the description. The chunk keeps the page of the figure,
+so a citation opens the figure page. At most 8 figures per PDF are captioned,
+in page order (`RAG_MAX_FIGURES=8` turns it on for the API). Text inside the
+figure box is not also indexed as prose. A figure the model cannot describe is
+skipped; the upload still works. No image is sent at answer time (DD-097).
+
+**Why.** A small local model cannot read a chart at answer time inside the
+time limit. Describing it once at upload makes the figure searchable like any
+other passage. The cap keeps the job under its 240 s limit on a laptop, where
+one caption takes about 50 s on CPU (about 10 tokens per second).
+
+**Alternatives.** Send the page image with every question; caption every
+picture; cache captions by image hash (skipped for now: the index cache already
+skips the same file with the same settings); detect pictures with pdfplumber
+(it misses vector charts).
+
+**How it is checked.** `tests/test_figures.py`: crop is a PNG, the description
+joins the caption, the caption is not repeated as prose, a small picture is
+skipped, the cap holds, a model failure keeps the rest of the document, no
+captioner means no figure, the chunk is its own chunk with the right page, the
+config fingerprint is unchanged when the feature is off.
+
+**Limits.** Docling is an optional extra and is not installed in the Docker
+image yet, so the setting stays off until it is added. `RemoteBackend` allows 20 s per request
+(DD-103), too short for a CPU caption; fine on a T4. Captions depend on the
+model, so changing the model needs a new index. No figure question has been
+scored yet; that waits for the final benchmark (F6).

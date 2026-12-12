@@ -43,6 +43,7 @@ class RawBlock:
     font_size: float | None = None
     is_bold: bool = False
     is_table: bool = False
+    is_figure: bool = False
     order: int = 0
 
 
@@ -256,6 +257,8 @@ class BaseParser(ABC):
                         text=text,
                         kind=BlockKind.TABLE
                         if raw_block.is_table
+                        else BlockKind.FIGURE
+                        if raw_block.is_figure
                         else BlockKind.UNKNOWN,
                         bbox=raw_block.bbox,
                         font_size=raw_block.font_size,

@@ -1,6 +1,7 @@
 """Shared client for an OpenAI-compatible inference server."""
 
 from base64 import b64encode
+from collections.abc import Callable
 from threading import BoundedSemaphore
 from time import sleep
 
@@ -10,6 +11,7 @@ from openai import APIConnectionError, APIError, APIStatusError, OpenAI
 from ..config import GenerationConfig
 from ..deadlines import remaining_seconds, run_bounded
 from ..errors import GenerationError
+from ..generation.prompts import FIGURE_SYSTEM_PROMPT, FIGURE_USER_PROMPT
 
 
 _IMAGE_TYPES = {b"\x89PNG\r\n\x1a\n": "image/png", b"\xff\xd8\xff": "image/jpeg"}
@@ -73,3 +75,8 @@ class RemoteBackend:
                     raise GenerationError("The model service could not answer.") from exc
                 sleep(min(0.25 * 2**attempt, remaining_seconds()))
         raise AssertionError("unreachable")
+
+
+def figure_captioner(backend: RemoteBackend) -> Callable[[bytes], str]:
+    """Describe one figure image with the model (DD-104)."""
+    return lambda image: backend.generate(FIGURE_SYSTEM_PROMPT, FIGURE_USER_PROMPT, image)

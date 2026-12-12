@@ -61,6 +61,10 @@ class StructureAwareChunker(Chunker):
                 state.flush()
                 state.emit_table(segment)
                 continue
+            if segment.kind is SegmentKind.FIGURE:
+                state.flush()
+                state.emit_figure(segment)
+                continue
             if segment.kind is SegmentKind.HEADING:
                 state.flush()
                 state.push_heading(segment)
@@ -238,6 +242,11 @@ class _BuildState:
                 _PendingChunk([part], self.section, self.section_path, "table", prefix)
             )
 
+    def emit_figure(self, segment: Segment) -> None:
+        self.pending.append(
+            _PendingChunk([segment], self.section, self.section_path, "figure", self.section)
+        )
+
     def flush(self, size_triggered: bool = False, final: bool = False) -> None:
         if not self.buffer:
             return
@@ -326,6 +335,9 @@ def _overlap_tail(segment: Segment, overlap: int) -> Segment | None:
     return slice_segment(segment, start, len(text))
 
 
+_OWN_CHUNK = ("table", "figure")
+
+
 def _coalesce_small(
     pending: list[_PendingChunk], config: ChunkingConfig
 ) -> list[_PendingChunk]:
@@ -335,8 +347,8 @@ def _coalesce_small(
     index -- a one-line answer sitting alone under its own heading is exactly
     the kind of chunk that falls below the threshold.
 
-    Tables are never folded in either direction: merging one back into prose
-    would undo the reason it was given its own chunk.
+    Tables and figures are never folded in either direction: merging one back
+    into prose would undo the reason it was given its own chunk.
     """
     limit = config.min_chunk_chars
     if limit <= 0:
@@ -344,13 +356,13 @@ def _coalesce_small(
 
     result: list[_PendingChunk] = []
     for item in pending:
-        if item.chars >= limit or item.kind == "table":
+        if item.chars >= limit or item.kind in _OWN_CHUNK:
             result.append(item)
             continue
         previous = result[-1] if result else None
         if (
             previous is not None
-            and previous.kind != "table"
+            and previous.kind not in _OWN_CHUNK
             and previous.chars + item.chars <= config.chunk_size * 1.5
         ):
             previous.pieces.extend(item.pieces)

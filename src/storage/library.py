@@ -57,6 +57,7 @@ class DocumentLibrary:
         self, engine: Engine, config: RAGConfig, code_version: str, *,
         embedder: Embedder | None = None, backend: LLMBackend | None = None,
         reranker: Reranker | None = None, embedding_batch_size: int | None = None,
+        captioner: Callable[[bytes], str] | None = None,
     ) -> None:
         if not code_version.strip():
             raise ConfigurationError("A code version is required for persistent indexing.")
@@ -66,7 +67,7 @@ class DocumentLibrary:
         self.config = config.validate()
         self.code_version = code_version
         self.fingerprint = config.fingerprint(for_index=True)
-        self.parser = build_parser(config.ingestion)
+        self.parser = build_parser(config.ingestion, captioner=captioner)
         self.chunker = build_chunker(config.chunking)
         # Corpus-fitted IDF would make saved vectors depend on the user's other uploads.
         self.embedder = embedder or build_embedder(config.embedding, fit_idf=False)

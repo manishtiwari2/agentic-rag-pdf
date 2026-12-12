@@ -29,6 +29,7 @@ class BlockKind(str, Enum):
 
     UNKNOWN = "unknown"
     TABLE = "table"
+    FIGURE = "figure"
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,10 @@ class Block:
     @property
     def is_table(self) -> bool:
         return self.kind is BlockKind.TABLE
+
+    @property
+    def is_figure(self) -> bool:
+        return self.kind is BlockKind.FIGURE
 
 
 @dataclass(frozen=True)
