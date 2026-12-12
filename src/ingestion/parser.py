@@ -18,10 +18,11 @@ several layers away from the actual cause.
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from typing import Protocol, runtime_checkable
 
 from ..config import IngestionConfig
-from ..errors import PDFReadError
+from ..errors import ConfigurationError, PDFReadError
 from .document import Document
 from .ocr import OcrEngine
 from .docling_parser import DoclingParser
@@ -62,10 +63,15 @@ PARSERS: dict[str, type[BaseParser]] = {
 }
 
 
-def build_parser(config: IngestionConfig, ocr_engine: OcrEngine | None = None) -> PdfParser:
+def build_parser(
+    config: IngestionConfig,
+    ocr_engine: OcrEngine | None = None,
+    captioner: Callable[[bytes], str] | None = None,
+) -> PdfParser:
     """Construct the parser named by the configuration (DD-017).
 
     ``ocr_engine`` replaces Tesseract, for tests that run without it (DD-067).
+    ``captioner`` turns a figure image into text (DD-104); only docling reads figures.
     """
     try:
         parser_class = PARSERS[config.parser]
@@ -74,4 +80,8 @@ def build_parser(config: IngestionConfig, ocr_engine: OcrEngine | None = None) -
             f"Unknown parser {config.parser!r}. Available: "
             f"{', '.join(sorted(PARSERS))}."
         ) from None
-    return parser_class(config, ocr_engine)
+    if captioner is None:
+        return parser_class(config, ocr_engine)
+    if parser_class is not DoclingParser:
+        raise ConfigurationError("Figure captions need ingestion.parser = 'docling'.")
+    return DoclingParser(config, ocr_engine, captioner)

@@ -262,6 +262,28 @@ def table_pdf(
     return _write(doc)
 
 
+FIGURE_CAPTION = "Figure {n}: Recall by retrieval system"
+
+
+def figure_pdf(figures: int = 1, size: float = 200.0) -> bytes:
+    """One page per figure: a sentence, a bar chart drawn with vectors, a caption."""
+    doc = _new()
+    for number in range(1, figures + 1):
+        page = doc.new_page()
+        page.insert_text((72, 80), _BODY[:120], fontsize=11)
+        top = 110.0
+        for i, share in enumerate((0.3, 0.5, 0.8, 0.6)):
+            left = 90 + i * size * 0.3
+            page.draw_rect(
+                pymupdf.Rect(left, top + size * (1 - share), left + size * 0.2, top + size),
+                fill=(0.2, 0.4, 0.8),
+            )
+        page.draw_line((80, top + size), (80 + size * 1.3, top + size))
+        page.draw_line((80, top), (80, top + size))
+        page.insert_text((72, top + size + 30), FIGURE_CAPTION.format(n=number), fontsize=10)
+    return _write(doc)
+
+
 def multipage_table_pdf() -> bytes:
     """A table that continues on page 2, with its header repeated there."""
     doc = _new()

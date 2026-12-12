@@ -95,18 +95,14 @@ class PdfPlumberParser(BaseParser):
         raw = RawPage(page_number=page_number, height=float(page.height or 0.0))
         raw.image_count = len(page.images or [])
 
+        # Prose inside a table or figure box is left out, so nothing is indexed twice.
         table_bboxes: list[tuple[float, float, float, float]] = []
+        found = [(t, b, {"is_table": True}) for t, b in self._extract_tables(page)]
+        found += [(t, b, {"is_figure": True}) for t, b in self._extract_figures(page)]
         order = 0
-        for text, bbox in self._extract_tables(page):
+        for text, bbox, kind in found:
             table_bboxes.append(bbox)
-            raw.blocks.append(
-                RawBlock(
-                    lines=text.split("\n"),
-                    bbox=bbox,
-                    is_table=True,
-                    order=order,
-                )
-            )
+            raw.blocks.append(RawBlock(lines=text.split("\n"), bbox=bbox, order=order, **kind))
             order += 1
 
         lines = self._text_lines(page, table_bboxes)
@@ -182,6 +178,10 @@ class PdfPlumberParser(BaseParser):
             )
         lines.sort(key=lambda item: (round(item["top"], 1), item["x0"]))
         return lines
+
+    def _extract_figures(self, page) -> list[tuple[str, tuple[float, float, float, float]]]:
+        """Figure text and bounding boxes. Only the docling parser finds figures."""
+        return []
 
     def _extract_tables(self, page) -> list[tuple[str, tuple[float, float, float, float]]]:
         """Rendered tables and their bounding boxes.

@@ -29,6 +29,7 @@ class SegmentKind(str, Enum):
     PARAGRAPH = "paragraph"
     LIST = "list"
     TABLE = "table"
+    FIGURE = "figure"
 
 
 @dataclass(frozen=True)
@@ -171,10 +172,9 @@ def _segment_block(
     if not text:
         return []
 
-    if block.is_table:
-        return [
-            Segment(text=text, kind=SegmentKind.TABLE, page_offsets=((0, page_number),))
-        ]
+    if block.is_table or block.is_figure:
+        kind = SegmentKind.TABLE if block.is_table else SegmentKind.FIGURE
+        return [Segment(text=text, kind=kind, page_offsets=((0, page_number),))]
     if is_heading(block, body_size):
         return [
             Segment(

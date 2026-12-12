@@ -248,8 +248,12 @@ class IngestionConfig:
     max_pages: int = 200
     max_ocr_pages: int = 20
     max_ocr_pixels: int = 20_000_000
+    #: Figures to caption per PDF (DD-104). 0 is off. Needs the docling parser.
+    max_figures: int = 0
 
     def __post_init__(self) -> None:
+        if type(self.max_figures) is not int or self.max_figures < 0:
+            raise ConfigurationError("ingestion.max_figures must be zero or a positive integer.")
         for name in (
             "max_upload_mb",
             "max_pages",
@@ -611,6 +615,8 @@ class RAGConfig:
             record["agents"].pop("table_calculator")
         if for_index or not self.generation.strict_evidence_budget:
             record["generation"].pop("strict_evidence_budget")
+        if not self.ingestion.max_figures:
+            record["ingestion"].pop("max_figures")
         if for_index and self.retrieval.strategy == "adaptive":
             record["retrieval"]["strategy"] = "agentic"
         blob = json.dumps(record, sort_keys=True, default=str)

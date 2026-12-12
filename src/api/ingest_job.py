@@ -50,6 +50,7 @@ def _serve(replies) -> None:
     from ..storage.database import build_engine
     from ..storage.library import DocumentLibrary
     from .jobs import UploadJobs
+    from .llm import RemoteBackend, figure_captioner
     from .settings import Settings
 
     configure_logging()
@@ -59,8 +60,12 @@ def _serve(replies) -> None:
         config = settings.rag_config()
         size = settings.worker_embedding_batch_size
         embedder = build_embedder(replace(config.embedding, batch_size=size), fit_idf=False)
+        captioner = None
+        if config.ingestion.max_figures:
+            captioner = figure_captioner(RemoteBackend(config.generation, settings.llm_base_url, settings.llm_api_key))
         library = DocumentLibrary(
             engine, config, settings.code_version, embedder=embedder, embedding_batch_size=size,
+            captioner=captioner,
         )
         service = UploadJobs(library, settings.storage_bytes, settings.job_timeout_s)
         for line in sys.stdin:

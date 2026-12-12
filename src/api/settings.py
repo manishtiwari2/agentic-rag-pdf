@@ -32,6 +32,7 @@ class Settings:
     retrieval_strategy: str = "agentic"
     worker_embedding_batch_size: int = EmbeddingConfig().batch_size
     llm_model_revision: str = ""
+    max_figures: int = 0
 
     def __post_init__(self) -> None:
         if self.retrieval_strategy not in ("agentic", "adaptive"):
@@ -46,6 +47,8 @@ class Settings:
                      "job_timeout_s", "job_memory_bytes", "worker_embedding_batch_size"):
             if getattr(self, name) <= 0:
                 raise ConfigurationError(f"{name.upper()} must be positive.")
+        if self.max_figures < 0:
+            raise ConfigurationError("MAX_FIGURES must not be negative.")
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -54,7 +57,7 @@ class Settings:
             raise ConfigurationError("Set DATABASE_URL, REDIS_URL, and RAG_CODE_VERSION.")
         optional = {}
         for name in ("session_seconds", "storage_bytes", "daily_questions", "max_question_chars",
-                     "job_timeout_s", "job_memory_bytes", "worker_embedding_batch_size"):
+                     "job_timeout_s", "job_memory_bytes", "worker_embedding_batch_size", "max_figures"):
             if name.upper() in os.environ:
                 try:
                     optional[name] = int(os.environ[name.upper()])
@@ -88,8 +91,11 @@ class Settings:
             reranking = replace(reranking, revision=RERANKER_REVISION)
         if self.reranker_min_score is not None:
             reranking = replace(reranking, min_score=self.reranker_min_score)
+        ingestion = config.ingestion
+        if self.max_figures and not self.offline:
+            ingestion = replace(ingestion, parser="docling", max_figures=self.max_figures)
         return replace(
-            config, retrieval=replace(config.retrieval, strategy=self.retrieval_strategy),
+            config, ingestion=ingestion, retrieval=replace(config.retrieval, strategy=self.retrieval_strategy),
             embedding=embedding, generation=generation,
             reranking=reranking,
             conflicts=replace(config.conflicts, enabled=True),

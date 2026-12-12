@@ -92,3 +92,15 @@ def render_page_png(
         return buffer.getvalue()
     finally:
         pdf.close()
+
+
+def crop_png(page, bbox: tuple[float, float, float, float], *, resolution: int = 150) -> bytes:
+    """Crop a top-left box of an open pdfplumber page to PNG bytes (DD-104).
+
+    The box is clipped to the page, because layout models can land a little outside it.
+    """
+    x0, top, x1, bottom = bbox
+    box = (max(x0, 0), max(top, 0), min(x1, page.width), min(bottom, page.height))
+    buffer = io.BytesIO()
+    page.crop(box).to_image(resolution=resolution).original.save(buffer, format="PNG")
+    return buffer.getvalue()
