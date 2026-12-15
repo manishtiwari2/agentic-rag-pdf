@@ -23,7 +23,8 @@ from pathlib import Path
 from typing import Any
 
 #: benchmark/README.md section 8 and BENCHMARK_SPEC.md section 6/8: the ten
-#: categories a `question_type` must be one of. Section 6 documents nine of
+#: categories a `question_type` must be one of ("figure" was added for the final
+#: test set, DD-105). Section 6 documents nine of
 #: them as numbered subsections; `summary` is the tenth, used by
 #: `questions.json` and budgeted for in section 8's distribution table even
 #: though section 8 notes an earlier version of that table omitted it.
@@ -35,6 +36,7 @@ QUESTION_TYPES: frozenset[str] = frozenset(
         "comparison",
         "numerical",
         "table",
+        "figure",
         "multi_hop",
         "unanswerable",
         "ambiguous",

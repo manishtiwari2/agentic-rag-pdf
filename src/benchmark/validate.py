@@ -34,6 +34,12 @@ from .schema import (
 
 _PLACEHOLDER = "REPLACE_WITH"
 
+#: The final test set (DD-105): accepted licences and the least it must hold.
+FINAL_LICENSES = frozenset({"CC-BY-4.0", "public-domain"})
+FINAL_DOCUMENTS = (8, 12)
+FINAL_MINIMUMS = {"table": 30, "figure": 20, "unanswerable": 25}
+FINAL_MIN_QUESTIONS = 100
+
 
 @dataclass(frozen=True)
 class ValidationFailure:
@@ -215,6 +221,32 @@ def _resolve_page_count(
     return cache[document]
 
 
+def check_final_set(questions: list[Question], manifest: Manifest) -> list[ValidationFailure]:
+    """The extra rules of the final test set: licences recorded and clean, enough
+    documents, and enough questions of each hard kind in both splits."""
+    failures = []
+    low, high = FINAL_DOCUMENTS
+    if not low <= len(manifest) <= high:
+        failures.append(ValidationFailure("manifest", "documents", f"needs {low} to {high} documents, has {len(manifest)}."))
+    for name, entry in manifest.entries.items():
+        if entry.license not in FINAL_LICENSES:
+            failures.append(ValidationFailure(name, "license", f"{entry.license!r} is not one of {sorted(FINAL_LICENSES)}."))
+        if not (entry.redistributable and entry.source_url and entry.sha256):
+            failures.append(ValidationFailure(name, "manifest", "needs redistributable, a source_url and a sha256."))
+    for name in sorted({q.document for q in questions} - set(manifest.entries)):
+        failures.append(ValidationFailure(name, "document", "is not in the manifest, so its licence is not recorded."))
+    if len(questions) < FINAL_MIN_QUESTIONS:
+        failures.append(ValidationFailure("questions", "count", f"needs at least {FINAL_MIN_QUESTIONS}, has {len(questions)}."))
+    for kind, least in FINAL_MINIMUMS.items():
+        have = sum(1 for q in questions if q.question_type == kind)
+        if have < least:
+            failures.append(ValidationFailure("questions", kind, f"needs at least {least}, has {have}."))
+    for split in sorted(SPLITS):
+        if not any(q.split == split for q in questions):
+            failures.append(ValidationFailure("questions", "split", f"no question is in the {split!r} split."))
+    return failures
+
+
 def validate_questions(
     questions: list[Question],
     documents_dir: str | Path = DEFAULT_DOCUMENTS_DIR,
@@ -306,8 +338,12 @@ def validate_benchmark(
     manifest_path: str | Path | None = DEFAULT_MANIFEST_PATH,
     *,
     parser: PdfParser | None = None,
+    final: bool = False,
 ) -> ValidationResult:
-    """Load `questions_path` and validate it. The entry point the CLI uses."""
+    """Load `questions_path` and validate it. The entry point the CLI uses.
+
+    `final` adds the final-test-set rules (DD-105) and needs a manifest.
+    """
     try:
         questions = load_questions(questions_path)
     except (OSError, json.JSONDecodeError, ValueError) as exc:
@@ -316,9 +352,12 @@ def validate_benchmark(
         )
 
     manifest = Manifest.load(manifest_path) if manifest_path is not None else None
-    return validate_questions(
+    result = validate_questions(
         questions, documents_dir, parser=parser, manifest=manifest
     )
+    if final and manifest is not None:
+        result = ValidationResult((*result.failures, *check_final_set(questions, manifest)))
+    return result
 
 
 def require_valid_benchmark(

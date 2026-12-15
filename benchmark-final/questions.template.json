@@ -1,0 +1,14 @@
+[
+{
+"id": "REPLACE_WITH_q001",
+"document": "mistral-7b.pdf",
+"question": "REPLACE_WITH a question a reader can answer from the PDF alone.",
+"answer": "REPLACE_WITH the short gold answer, written by you from the page.",
+"evidence_pages": [0],
+"question_type": "figure",
+"difficulty": "medium",
+"split": "dev",
+"alternative_answers": [],
+"notes": "Types: factual, definition, explanation, comparison, numerical, table, figure, multi_hop, unanswerable, ambiguous, summary. An unanswerable question has answer null and evidence_pages []."
+}
+]
