@@ -6,6 +6,7 @@ hash with `git log -n 1 --oneline main`.
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
 | 2026-12-11 | #78 | bf2f677 | Qwen3-VL-4B pinned (Ollama tag, HF revision), `RemoteBackend` sends one image, DD-103 | Manish |
+| 2026-12-15 | #82 | a1a3c5f | Final benchmark: ten licence-clean PDFs with manifest, `figure` question type, `validate-benchmark --final`, empty questions file, DD-105 | Manish |
 | 2026-12-12 | #80 | 101cfe3 | Figure captions at upload: Docling pictures cropped, described by the VLM, stored as `figure` chunks (off by default, max 8 per PDF), DD-104 | Manish |
 | 2026-12-09 | #75 | 3a071bc | Docling table parser (`ingestion.parser="docling"`), pdfplumber text and fallback, DD-096 | Manish |
 | 2026-12-09 | #73 | 685b1a0 | Retry for uploads that failed from `job_timeout` or `worker_failed`, DD-102 | Manish |
