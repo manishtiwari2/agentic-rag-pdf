@@ -38,6 +38,7 @@ import logging
 import math
 import os
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any, Sequence
 
@@ -213,6 +214,7 @@ class _RetrieveThenGenerate:
         *,
         embedder: Embedder | None = None,
         backend: LLMBackend | None = None,
+        captioner: Callable[[bytes], str] | None = None,
     ) -> None:
         self.config = (config or RAGConfig.default()).validate()
         if self.config.retrieval.strategy != self.strategy:
@@ -222,7 +224,7 @@ class _RetrieveThenGenerate:
                 f"{self.config.retrieval.strategy!r}. Use build_pipeline(config) "
                 "to get the system the configuration describes."
             )
-        self._parser = build_parser(self.config.ingestion)
+        self._parser = build_parser(self.config.ingestion, captioner=captioner)
         self._chunker = build_chunker(self.config.chunking)
         self._embedder = embedder
         self._retriever = self._build_retriever()
@@ -592,8 +594,9 @@ class HybridRAGPipeline(_RetrieveThenGenerate):
         *,
         embedder: Embedder | None = None,
         backend: LLMBackend | None = None,
+        captioner: Callable[[bytes], str] | None = None,
     ) -> None:
-        super().__init__(config, embedder=embedder, backend=backend)
+        super().__init__(config, embedder=embedder, backend=backend, captioner=captioner)
         self.reranker: Reranker | None = None
         if self.config.uses_reranker:
             self.reranker = reranker or build_reranker(self.config.reranking)
@@ -710,8 +713,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
         backend: LLMBackend | None = None,
         *,
         embedder: Embedder | None = None,
+        captioner: Callable[[bytes], str] | None = None,
     ) -> None:
-        super().__init__(config, reranker, embedder=embedder, backend=backend)
+        super().__init__(config, reranker, embedder=embedder, backend=backend, captioner=captioner)
         # One generation model, shared: the LLM agents ask the model the
         # generator already loaded (ARCHITECTURE.md section 21).
         shared = self._generator.backend
@@ -1401,6 +1405,7 @@ def build_pipeline(
     embedder: Embedder | None = None,
     backend: LLMBackend | None = None,
     reranker: Reranker | None = None,
+    captioner: Callable[[bytes], str] | None = None,
 ) -> _RetrieveThenGenerate:
     """The system ``config`` describes -- Baseline A, B or the agentic system --
     chosen by configuration alone."""
@@ -1413,5 +1418,5 @@ def build_pipeline(
             f"expected one of {sorted(SYSTEMS)}."
         ) from None
     if issubclass(system, HybridRAGPipeline):
-        return system(config, reranker=reranker, embedder=embedder, backend=backend)
-    return system(config, embedder=embedder, backend=backend)
+        return system(config, reranker=reranker, embedder=embedder, backend=backend, captioner=captioner)
+    return system(config, embedder=embedder, backend=backend, captioner=captioner)

@@ -168,6 +168,15 @@ def _hash_bucket(term: str, dimension: int) -> tuple[int, float]:
 # ---------------------------------------------------------------------------
 
 
+def torch_dtype(torch, device: str, setting: str):
+    """Weight precision for a model (DD-106). ``auto`` is fp16 on a GPU and fp32 on a CPU."""
+    if setting == "bfloat16":
+        return torch.bfloat16
+    if device == "cuda" and setting in ("auto", "float16"):
+        return torch.float16
+    return torch.float32
+
+
 class HuggingFaceEmbedder:
     """Transformer bi-encoder, called according to its family's profile."""
 
@@ -198,9 +207,7 @@ class HuggingFaceEmbedder:
         device = self.config.device
         if device == "auto":
             device = "cuda" if torch.cuda.is_available() else "cpu"
-        dtype = torch.float32
-        if device == "cuda" and self.config.dtype in ("auto", "float16"):
-            dtype = torch.float16
+        dtype = torch_dtype(torch, device, self.config.dtype)
 
         try:
             self._tokenizer = AutoTokenizer.from_pretrained(self.model_id, revision=self.config.revision)

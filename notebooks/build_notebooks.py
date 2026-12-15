@@ -1,4 +1,4 @@
-"""Build the two Colab notebooks from source (DD-068).
+"""Build the Colab and Kaggle notebooks from source (DD-068, DD-106).
 
     python notebooks/build_notebooks.py                 # REF = v0.7-gpu-run
     python notebooks/build_notebooks.py --ref v0.8
@@ -14,9 +14,12 @@ commit both.
 * ``gpu_benchmark_run.ipynb`` is the runner for the model-stack benchmark on a
   Colab T4: every system and ablation, resumable, with results on Drive.
 
-Both clone the repository at a pinned tag, never a branch (DD-034), and call
-``src/``; neither copies it. Neither contains a result number: metrics are read
-from the ``REPORT.md`` files ``final-table`` writes.
+* ``kaggle_benchmark.ipynb`` runs the final test set (``benchmark-final/``) on a
+  Kaggle T4 with the final model served by Ollama.
+
+All clone the repository at a pinned tag, never a branch (DD-034), and call
+``src/``; none copies it. None contains a result number: metrics are read from
+the files the CLI writes.
 """
 
 from __future__ import annotations
@@ -33,6 +36,12 @@ DEFAULT_REF = "v0.7-gpu-run"
 HERE = pathlib.Path(__file__).resolve().parent
 DELIVERABLE = HERE / "agentic_pdf_rag.ipynb"
 GPU_RUNNER = HERE / "gpu_benchmark_run.ipynb"
+KAGGLE_RUNNER = HERE / "kaggle_benchmark.ipynb"
+#: Not created yet: tag the release commit before the Kaggle run (DD-034).
+KAGGLE_REF = "v1.0-final"
+#: The Docling requirement of pyproject.toml and the Ollama version of docker-compose.yml.
+DOCLING_SPEC = "docling>=2.157,<3"
+OLLAMA_VERSION = "0.40.19"
 
 #: A tag, never a branch: DD-034 pins the code a notebook runs.
 _TAG = re.compile(r"^v\d+(?:\.\d+)*(?:[-.][0-9A-Za-z.-]+)?$")
@@ -45,8 +54,15 @@ _METADATA = {
 }
 
 
-def _notebook(cells: list[tuple[str, str]]) -> nbformat.NotebookNode:
-    notebook = new_notebook(metadata=dict(_METADATA))
+_KAGGLE_METADATA = {
+    "kernelspec": _METADATA["kernelspec"],
+    "language_info": _METADATA["language_info"],
+    "kaggle": {"accelerator": "nvidiaTeslaT4", "isInternetEnabled": True},
+}
+
+
+def _notebook(cells: list[tuple[str, str]], metadata: dict = _METADATA) -> nbformat.NotebookNode:
+    notebook = new_notebook(metadata=dict(metadata))
     for index, (kind, source) in enumerate(cells):
         source = source.strip("\n")
         cell = new_markdown_cell(source) if kind == "md" else new_code_cell(source)
@@ -731,21 +747,200 @@ print("Wrote", archive)
     return _notebook(cells)
 
 
-def build(ref: str = DEFAULT_REF) -> dict[pathlib.Path, str]:
+KAGGLE_SETUP = '''
+import os, pathlib, subprocess, sys, time, urllib.request
+
+REF = "{ref}"   # the pinned tag this run measures (DD-034)
+REPO_URL = "{repo}"
+OUT = pathlib.Path("/kaggle/working/final-2026")
+R = OUT / "results"          # never the repository's results/
+R.mkdir(parents=True, exist_ok=True)
+
+
+def sh(*command):
+    """Run a command, stream its output into this cell, stop the notebook if it fails."""
+    print("$", " ".join(map(str, command)), flush=True)
+    process = subprocess.Popen([str(c) for c in command], stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, bufsize=1,
+                               env=dict(os.environ, PYTHONUNBUFFERED="1"))
+    for line in process.stdout:
+        if "FontBBox" not in line:  # a harmless pdfplumber warning, once per page
+            print(line, end="", flush=True)
+    if process.wait() != 0:
+        raise subprocess.CalledProcessError(process.returncode, command)
+
+
+CODE = pathlib.Path("/kaggle/working/agentic-pdf-rag")
+if not CODE.exists():
+    sh("git", "clone", "--depth", "1", "--branch", REF, REPO_URL, CODE)
+os.chdir(CODE)
+sys.path.insert(0, str(CODE))
+sh(sys.executable, "-m", "pip", "install", "-q", "-r", "requirements-models.txt", "{docling}")
+'''
+
+KAGGLE_OLLAMA = '''
+OLLAMA_VERSION = "{ollama}"   # the version docker-compose.yml pins
+subprocess.run("curl -fsSL https://ollama.com/install.sh | sh", shell=True, check=True,
+               env=dict(os.environ, OLLAMA_VERSION=OLLAMA_VERSION))
+server = subprocess.Popen(["ollama", "serve"], stdout=open("/kaggle/working/ollama.log", "w"),
+                          stderr=subprocess.STDOUT)
+for _ in range(60):
+    try:
+        urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=2).close()
+        break
+    except OSError:
+        time.sleep(2)
+else:
+    raise RuntimeError("Ollama did not start. See /kaggle/working/ollama.log")
+
+from src.api.settings import Settings
+MODEL = Settings.llm_model    # the same model the app serves
+sh("ollama", "pull", MODEL)
+LLM = ["--llm-url", "http://127.0.0.1:11434/v1", "--llm-model", MODEL, "--figures", "8"]
+COMMON = ["--questions", "benchmark-final/questions.json", "--pdf-dir", "benchmark-final/documents", *LLM]
+'''
+
+#: (label, run-benchmark flags, output directory under R). Tune on dev; eval is run once.
+KAGGLE_DEV = [("Agentic, dev split", ["--system", "agentic", "--split", "dev"], "dev/agentic")]
+KAGGLE_EVAL = [
+    ("Baseline A: dense", ["--system", "dense", "--split", "eval"], "eval/dense"),
+    ("Baseline B: hybrid", ["--system", "hybrid", "--split", "eval"], "eval/hybrid"),
+    ("Agentic", ["--system", "agentic", "--split", "eval"], "eval/agentic"),
+]
+KAGGLE_COMPARISONS = [("eval/dense", "eval/hybrid"), ("eval/hybrid", "eval/agentic")]
+
+
+def kaggle_runner(ref: str) -> nbformat.NotebookNode:
+    cells = [
+        _md(f"""
+# Final test-set run (Kaggle T4)
+
+Runs the final test set `benchmark-final/` with the final model (Qwen3-VL-4B, served by Ollama): the answers,
+the agents and the figure captions all come from that one model. Embeddings and the reranker run on the GPU.
+Results go to `/kaggle/working/final-2026/results/`, **never** the repository's `results/`.
+
+1. *Settings → Accelerator → GPU T4. Settings → Internet → On* (the model and the code are downloaded once).
+2. Run the cells in order. Every run passes `--resume`: after a restart, re-run the setup cells and then
+   the cell that was interrupted. It continues from the last finished question and refuses if the
+   configuration changed (DD-064).
+3. Paste the smoke-test block (cell 5) back before starting the long runs.
+4. To keep the files, use *Save Version → Save & Run All*, then download the output.
+
+Pinned code version: `{ref}`. Run the eval cells only after the dev decisions are final: the eval split is
+looked at once (`benchmark-final/README.md`). Scoring is deterministic; there is no judge model.
+"""),
+        _md("## 1. GPU check"),
+        _code('''
+import subprocess
+print(subprocess.run(["nvidia-smi"], capture_output=True, text=True).stdout)
+import torch
+assert torch.cuda.is_available(), "No GPU: Settings -> Accelerator -> GPU T4"
+print(torch.cuda.get_device_name(0))
+'''),
+        _md("## 2. Code at the pinned tag and dependencies (with Docling for tables and figures)"),
+        _code(KAGGLE_SETUP.format(ref=ref, repo=REPO_URL, docling=DOCLING_SPEC)),
+        _md("## 3. Ollama and the model"),
+        _code(KAGGLE_OLLAMA.format(ollama=OLLAMA_VERSION)),
+        _md("## 4. Record which commit produced the run"),
+        _code('''
+commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+tag = subprocess.run(["git", "describe", "--tags", "--exact-match"], capture_output=True, text=True).stdout.strip()
+(OUT / "COMMIT.txt").write_text(f"{commit}\\n{tag or 'no tag'}\\n")
+print("commit", commit, "tag", tag or "NONE")
+assert tag == REF, f"HEAD is not the pinned tag {REF}"
+assert (CODE / "notebooks" / "kaggle_benchmark.ipynb").exists(), (
+    f"The tag {REF} points to code older than this notebook: move the tag to the release commit")
+'''),
+        _md("""
+## 5. Smoke test: three dev questions
+
+Before hours of runs, check that the stack loads, fits and parses its own output. The block printed at the
+end is what to paste back. `llm_parse_failure_rate` above about 0.2 means the agents mostly fall back to the
+rules (DD-055), and the run would not measure what it claims to.
+"""),
+        _code('''
+import json
+
+SMOKE = pathlib.Path("/kaggle/working/smoke")
+sh(sys.executable, "-m", "src.cli", "run-benchmark", *COMMON, "--system", "agentic",
+   "--split", "dev", "--limit", "3", "--out", SMOKE)
+summary = json.loads((SMOKE / "results.json").read_text())["summary"]
+records = json.loads((SMOKE / "per_question.json").read_text())
+questions = json.loads(pathlib.Path("benchmark-final/questions.json").read_text())
+n_dev = sum(q["split"] == "dev" for q in questions)
+n_eval = sum(q["split"] == "eval" for q in questions)
+per_question = summary["latency_median_s"]
+question_runs = n_dev + 3 * n_eval     # agentic latency is an upper bound for dense and hybrid
+print("=" * 30, "PASTE FROM HERE", "=" * 30)
+first = records[0]
+print(f"answer ({first['question_id']}):         ", first["answer"][:300])
+print(f"citations ({first['question_id']}):      ", first["cited_pages"])
+print("peak_vram_gb (this process):", summary["peak_vram_gb"])
+print(subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv"], capture_output=True, text=True).stdout)
+print("llm_parse_failure_rate:", summary["llm_parse_failure_rate"])
+print("seconds per question:  ", per_question)
+print(f"estimated full run:     {per_question * question_runs / 3600:.1f} h ({question_runs} question-runs)")
+print("=" * 30, "PASTE TO HERE", "=" * 32)
+'''),
+        _md("""
+## 6. Dev run
+
+The dev split is for tuning. Look at it, change nothing on eval.
+"""),
+        _code('''
+def run(*flags, out):
+    sh(sys.executable, "-m", "src.cli", "run-benchmark", *COMMON, *flags, "--resume", "--out", R / out)
+'''),
+    ]
+    for label, flags, out in KAGGLE_DEV:
+        args = ", ".join(f'"{f}"' for f in flags)
+        cells += [_md(f"### {label}"), _code(f'run({args}, out="{out}")')]
+    cells.append(_md("""
+## 7. Eval runs (once, after the dev decisions are final)
+
+One cell per run, so a disconnect costs one arm at most, and `--resume` recovers even that.
+"""))
+    for label, flags, out in KAGGLE_EVAL:
+        args = ", ".join(f'"{f}"' for f in flags)
+        cells += [_md(f"### {label}"), _code(f'run({args}, out="{out}")')]
+    compare = ["def compare(baseline, system):",
+               '    sh(sys.executable, "-m", "src.cli", "compare-runs", "--baseline", R / baseline,',
+               '       "--system", R / system, "--split", "eval")', ""]
+    compare += [f'compare("{baseline}", "{system}")' for baseline, system in KAGGLE_COMPARISONS]
+    cells += [
+        _md("""
+## 8. Paired comparisons
+
+`compare-runs` refuses a pair that differs in a held-constant field (EVALUATION_PROTOCOL.md 10).
+"""),
+        _code("\n".join(compare)),
+        _md("## 9. Bring the results home"),
+        _code('''
+import shutil
+print("Wrote", shutil.make_archive("/kaggle/working/final-2026", "zip", root_dir=OUT.parent, base_dir=OUT.name))
+'''),
+    ]
+    return _notebook(cells, _KAGGLE_METADATA)
+
+
+def build(ref: str = DEFAULT_REF, kaggle_ref: str = KAGGLE_REF) -> dict[pathlib.Path, str]:
     """The notebooks' contents, keyed by path, without writing them."""
-    if not _TAG.match(ref) or ref in ("main", "master"):
-        raise ValueError(f"REF must be a release tag such as v0.7-gpu-run, not {ref!r} (DD-034)")
+    for name in (ref, kaggle_ref):
+        if not _TAG.match(name) or name in ("main", "master"):
+            raise ValueError(f"REF must be a release tag such as v0.7-gpu-run, not {name!r} (DD-034)")
     return {
         DELIVERABLE: nbformat.writes(deliverable(ref)) + "\n",
         GPU_RUNNER: nbformat.writes(gpu_runner(ref)) + "\n",
+        KAGGLE_RUNNER: nbformat.writes(kaggle_runner(kaggle_ref)) + "\n",
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--ref", default=DEFAULT_REF, help="The pinned tag to clone (DD-034).")
+    parser.add_argument("--kaggle-ref", default=KAGGLE_REF, help="The pinned tag the Kaggle notebook clones.")
     args = parser.parse_args(argv)
-    for path, text in build(args.ref).items():
+    for path, text in build(args.ref, args.kaggle_ref).items():
         nbformat.validate(nbformat.reads(text, as_version=4))
         path.write_text(text, encoding="utf-8", newline="\n")
         print("wrote", path.relative_to(HERE.parent))

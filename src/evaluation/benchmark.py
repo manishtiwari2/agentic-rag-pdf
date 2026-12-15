@@ -1018,6 +1018,7 @@ def run_benchmark_cli(
     skip_validation: bool = False,
     progress=None,
     resume: bool = False,
+    system_factory=None,
 ) -> BenchmarkRun:
     """Load, validate, run, score and store, in that order.
 
@@ -1070,6 +1071,7 @@ def run_benchmark_cli(
         progress=progress,
         checkpoint_dir=out_dir,
         completed=completed,
+        system_factory=system_factory,
     )
     run.config = build_config_snapshot(
         config,

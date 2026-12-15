@@ -113,3 +113,5 @@ deployment environment.
 The PDF parser limits and question deadlines are defined in `src/config.py`.
 Review the runbook for backup, recovery, and password rotation.
 [Deployment runbook](../DEPLOY.md)
+
+`RAG_MODEL_DTYPE` (`auto`, `float16`, `bfloat16` or `float32`) sets the weight precision of the embedder and the reranker. The laptop profile uses `bfloat16` to halve their RAM (DD-106).

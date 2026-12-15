@@ -77,6 +77,17 @@ python -m src.cli final-table
 
 ---
 
+## Laptop profile (real models on a 16 GB CPU laptop)
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.laptop.yml up -d --build --wait --wait-timeout 1800
+DEMO_PASSWORD='<12 or more characters>' python -m src.api.seed_demo
+```
+
+The second command uploads the PDFs of `benchmark-final/documents` as a demo
+user (`demo@example.com`), so the library is ready for the demo. The memory
+limits add up to 10.75 GiB. The peak use is not measured yet (DD-106).
+
 ## Architecture
 
 ![Pipeline workflow graph](docs/assets/workflow.svg)

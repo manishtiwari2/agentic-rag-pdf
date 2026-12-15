@@ -4353,3 +4353,50 @@ checks every file hash and licence.
 may come from a third party. The PDFs add about 36 MB to the repository
 (StreamingLLM alone is 16 MB). Several PDFs are LLM papers, so every question
 must be answerable from the PDF page alone.
+
+
+## DD-106. Laptop profile and Kaggle run
+
+**Decision.** Three parts, one per need of DD-098.
+1. `docker-compose.laptop.yml` runs the real models on a 16 GB laptop CPU. It
+   takes the GPU reservation off Ollama and gives each long-running service a
+   memory limit: Ollama 4.5 GiB, api 2.5, worker 2.5, postgres 1, redis 0.25
+   (10.75 GiB in all). It sets `RAG_MODEL_DTYPE=bfloat16`, a new setting that
+   loads the embedder and the reranker in bf16 on any device. On a CPU they
+   otherwise load in fp32 (about 2.3 GB each), and the stack would need about
+   14 GB. `docker-compose.cpu.yml` stays the offline stand-in profile.
+2. `python -m src.api.seed_demo` uploads the PDFs of a folder (default
+   `benchmark-final/documents`) through the normal API as a demo user, so the
+   demo library is built by the real ingestion path. The server de-duplicates,
+   so a second run is safe. The password comes from `DEMO_PASSWORD`.
+3. `notebooks/kaggle_benchmark.ipynb` (built by `build_notebooks.py`) runs
+   `benchmark-final/` on a Kaggle T4. It installs Ollama and serves the app's
+   model. For this, `run-benchmark` got `--llm-url`, `--llm-model` and
+   `--figures N`: the answers, the agents and the figure captions use one
+   `RemoteBackend`, and `build_pipeline` takes a `captioner`. The notebook
+   clones its own tag (`KAGGLE_REF`) and has a dev run, then the eval runs for
+   dense, hybrid and agentic, compared with `--split eval`.
+
+**Why.** The CLI could only load Hugging Face weights, which cannot load
+Qwen3-VL, so the final model could not be benchmarked. One server for both
+the app and the benchmark means the numbers describe the model the demo uses.
+bf16 halves the RAM of the two retrieval models.
+
+**Alternatives.** An HF loader for Qwen3-VL; keep Qwen3-4B for the benchmark;
+fp32 with a 14 GB limit; a committed Postgres dump for the demo library.
+
+**How it is checked.** `tests/test_laptop.py` (precision rule, settings,
+`--llm-url` options, seed script against a fake API), a compose test that the
+limits add up to 12 GiB or less with no GPU reservation, an API test that the
+seed script's cookie and CSRF headers work against the real app, and notebook
+tests (no drift, own tag, pins match `pyproject.toml` and `docker-compose.yml`,
+no typed model name).
+
+**Limits.** Nothing here is measured on the real hardware: RAM peak and p50
+latency on the laptop, and the notebook run on Kaggle, belong to F8. The
+notebook has not been executed; its tag `v1.0-final` does not exist yet and
+must be created on the release commit. bf16 can be slow on a CPU without bf16
+instructions, and it changes scores a little, so laptop numbers are never
+mixed with GPU numbers. Figure captions need Docling, which is not in the
+Docker image, so the laptop demo has no figure chunks; `RemoteBackend` also
+stops a request after 20 s, which a CPU caption would exceed.

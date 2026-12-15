@@ -22,6 +22,7 @@ It is a new set, and no document here was used in tuning.
 - Check the set: `python -m src.cli validate-benchmark --final --questions benchmark-final/questions.json --documents-dir benchmark-final/documents --manifest benchmark-final/documents_metadata.json`
   (it fails until the minimum counts are met)
 - Run it (later): `python -m src.cli run-benchmark --questions benchmark-final/questions.json --pdf-dir benchmark-final/documents`
+- Run it with the final model on Kaggle: `notebooks/kaggle_benchmark.ipynb`. It serves the model with Ollama and adds `--llm-url <url> --llm-model <name> --figures 8` (DD-106).
 
 ## Licence note
 CC-BY covers the paper. A few figures inside a paper may come from a third party. The PDFs are used only to test retrieval, with the source and licence recorded in the manifest.

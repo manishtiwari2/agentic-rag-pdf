@@ -30,6 +30,7 @@ from src.api.auth import SESSION_COOKIE
 from src.api.jobs import QUEUE, RETRY_WINDOW, deserialize_job, serialize_job
 from src.api.llm import RemoteBackend
 from src.api.settings import Settings
+from src.api import seed_demo
 from src.api import worker as ingestion_worker
 from src.api.worker import ingest, shutdown, startup
 from src.config import GenerationConfig
@@ -795,3 +796,10 @@ def test_configured_reranker_floor_applies_to_an_existing_index(
             ][-1]
             assert reply["abstained"] and reply["answer"] == ABSTENTION_SENTENCE
             assert reply["citations"] == []
+
+
+def test_seed_demo_signs_in_and_uploads_with_headers_alone(settings, engine):
+    with client(settings, engine) as seeding, client(settings, engine) as fresh:
+        headers = seed_demo.sign_in(seeding, f"{uuid4().hex}@example.test", PASSWORD)
+        assert fresh.get("/auth/me", headers=headers).status_code == 200
+        assert upload(fresh, headers).status_code == 202

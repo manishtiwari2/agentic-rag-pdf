@@ -33,6 +33,7 @@ class Settings:
     worker_embedding_batch_size: int = EmbeddingConfig().batch_size
     llm_model_revision: str = ""
     max_figures: int = 0
+    model_dtype: str = "auto"
 
     def __post_init__(self) -> None:
         if self.retrieval_strategy not in ("agentic", "adaptive"):
@@ -49,6 +50,8 @@ class Settings:
                 raise ConfigurationError(f"{name.upper()} must be positive.")
         if self.max_figures < 0:
             raise ConfigurationError("MAX_FIGURES must not be negative.")
+        if self.model_dtype not in ("auto", "float16", "bfloat16", "float32"):
+            raise ConfigurationError("RAG_MODEL_DTYPE must be auto, float16, bfloat16 or float32.")
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -78,6 +81,7 @@ class Settings:
             llm_model_revision=os.environ.get("LLM_MODEL_REVISION", ""),
             cors_origins=tuple(v.strip() for v in os.environ.get("CORS_ORIGINS", "").split(",") if v.strip()),
             retrieval_strategy=os.environ.get("RAG_RETRIEVAL_STRATEGY", cls.retrieval_strategy),
+            model_dtype=os.environ.get("RAG_MODEL_DTYPE", cls.model_dtype),
             **optional,
         )
 
@@ -87,8 +91,8 @@ class Settings:
         generation = replace(config.generation, strict_evidence_budget=True)
         if not self.offline:
             generation = replace(generation, model_id=self.llm_model)
-            embedding = replace(embedding, revision=EMBEDDING_REVISION)
-            reranking = replace(reranking, revision=RERANKER_REVISION)
+            embedding = replace(embedding, revision=EMBEDDING_REVISION, dtype=self.model_dtype)
+            reranking = replace(reranking, revision=RERANKER_REVISION, dtype=self.model_dtype)
         if self.reranker_min_score is not None:
             reranking = replace(reranking, min_score=self.reranker_min_score)
         ingestion = config.ingestion
