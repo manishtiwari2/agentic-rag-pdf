@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from ..chunking.base import Chunk
 from ..config import GenerationConfig
 from ..retrieval.retriever import RetrievedChunk
-from .prompts import format_evidence_block
+from .prompts import format_evidence_block, neutralise_structure
 
 
 @dataclass(frozen=True)
@@ -64,7 +64,8 @@ def build_evidence(
     strict = config.strict_evidence_budget
 
     for candidate in retrieved:
-        body = candidate.chunk.text.strip() if strict else candidate.chunk.text
+        body = neutralise_structure(candidate.chunk.text)
+        body = body.strip() if strict else body
         key = " ".join(body.split()).lower()
         if key in seen or (strict and not key):
             continue

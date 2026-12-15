@@ -724,6 +724,11 @@ def _same(new, old) -> bool:
 
 
 @pytest.mark.skipif(not BENCHMARK.exists(), reason="benchmark/questions.json is not present")
+def _before_dd107(config):
+    """The stored baselines were made before hidden text was dropped (DD-107)."""
+    return dataclasses.replace(config, ingestion=dataclasses.replace(config.ingestion, drop_hidden_text=False))
+
+
 class TestBaselineAIsUnchanged:
     """Phase 4 refactored the pipeline and changed a taxonomy rule. Baseline A
     is the fixed comparison point, so a fresh dense run must reproduce the
@@ -750,7 +755,7 @@ class TestBaselineAIsUnchanged:
             questions_path=BENCHMARK,
             documents_dir=DOCUMENTS,
             out_dir=tmp_path,
-            config=RAGConfig.offline(),
+            config=_before_dd107(RAGConfig.offline()),
         )
         fresh = json.loads((tmp_path / "per_question.json").read_text(encoding="utf-8"))
         assert len(fresh) == len(stored)
@@ -770,6 +775,7 @@ def hybrid_run(tmp_path_factory):
         retrieval=dataclasses.replace(config.retrieval, strategy="hybrid"),
         reranking=dataclasses.replace(config.reranking, min_score=None),
     )
+    config = _before_dd107(config)
     run = run_benchmark_cli(
         questions_path=BENCHMARK, documents_dir=DOCUMENTS, out_dir=out, config=config
     )

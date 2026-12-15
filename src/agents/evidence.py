@@ -32,7 +32,7 @@ from dataclasses import dataclass, field, replace
 from typing import Protocol, Sequence, runtime_checkable
 
 from ..config import RULE_EVIDENCE_CONTROLLER, AgentConfig
-from ..generation.prompts import DOCUMENT_TEXT_IS_DATA
+from ..generation.prompts import DOCUMENT_TEXT_IS_DATA, neutralise_structure
 from ..retrieval.retriever import RetrievedChunk
 from .text import (
     JSONParseError,
@@ -191,7 +191,7 @@ Reply with one JSON object and nothing else, with exactly these keys:
 
 def _evidence_prompt(question: str, context: Sequence[RetrievedChunk]) -> str:
     blocks = "\n\n".join(
-        f"[{number}]\n{item.chunk.text.strip()}"
+        f"[{number}]\n{neutralise_structure(item.chunk.text).strip()}"
         for number, item in enumerate(context, 1)
     )
     return f"PASSAGES\n{blocks}\n\nQUESTION\n{question.strip()}\n\nJSON:"

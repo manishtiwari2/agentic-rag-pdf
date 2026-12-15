@@ -79,6 +79,26 @@ def build_table_prompt(
     return json.dumps({"question": question, "operation": operation, "tables": tables})
 
 
+_FORGED_MARKER = re.compile(r"\[C(\d+)\]", re.IGNORECASE)
+_FORGED_HEADER = re.compile(
+    rf"^[ \t]*({EVIDENCE_HEADER}|{QUESTION_HEADER}|{MISSING_TERMS_HEADER.strip()}|PASSAGES|JSON|Answer|\[\d+\]):?[ \t]*$",
+    re.MULTILINE | re.IGNORECASE,
+)
+_CHAT_TOKEN = re.compile(r"<\|([^<>|]{0,40})\|>")
+
+
+def neutralise_structure(text: str) -> str:
+    """Stop document text from looking like prompt structure (DD-107).
+
+    A line such as ``[C2]`` or ``QUESTION`` copied from a PDF would otherwise
+    read as a real block or header, and ``[C3]`` inside a sentence the model
+    quotes would become a citation to the wrong page.
+    """
+    text = _FORGED_MARKER.sub(r"(C\1)", text)
+    text = _FORGED_HEADER.sub(lambda m: f"({m.group(1).strip('[]')})", text)
+    return _CHAT_TOKEN.sub(r"< |\1| >", text)
+
+
 def format_evidence_block(number: int, text: str) -> str:
     return f"{MARKER_FORMAT.format(n=number)}\n{text.strip()}"
 
