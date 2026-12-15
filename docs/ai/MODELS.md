@@ -9,6 +9,7 @@ Add a row per merged PR. If no AI was used, write "none". A human
 | Date | PR / task | Subsystem | AI tool and model | Human reviewer |
 |---|---|---|---|---|
 | 2026-12-11 | #78 | Qwen3-VL-4B pin and base64 image path in `RemoteBackend`, DD-103 | Claude Code, Sonnet 5.5 | Manish |
+| 2026-12-12 | #80 | Figure captions at upload, `figure` chunk type, caption prompt, DD-104 | Claude Code, Sonnet 5.5 | Manish |
 | 2026-12-09 | #75 | Docling table parser with captions and pdfplumber fallback, DD-096 | Claude Code, Sonnet 5.5 | Manish |
 | 2026-12-09 | #73 | Retry failed uploads: kept PDF, `POST /jobs/{id}/retry`, Retry button, DD-102 | Claude Code, Sonnet 5.5 | Manish |
 | 2026-12-09 | #71 | Input gate: non-English PDF rejection, DD-101 | Claude Code, Sonnet 5.5 | Manish |
