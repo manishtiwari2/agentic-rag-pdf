@@ -58,6 +58,35 @@ AGENT_SWITCHES: dict[str, str] = {
 }
 
 
+def _remote_model(args: argparse.Namespace, config: RAGConfig):
+    """The config and pipeline factory for ``--llm-url`` (DD-106).
+
+    Answers, agents and figure captions all come from one server, as in the app.
+    """
+    from httpx import TransportError  # noqa: PLC0415
+    from openai import APIError  # noqa: PLC0415
+
+    from .api.llm import RemoteBackend, figure_captioner  # noqa: PLC0415
+
+    if not args.llm_model or args.offline or args.judge:
+        raise ConfigurationError("--llm-url needs --llm-model and cannot be used with --offline or --judge.")
+    ingestion = config.ingestion
+    if args.figures:
+        ingestion = dataclasses.replace(ingestion, parser="docling", max_figures=args.figures)
+    config = dataclasses.replace(
+        config, ingestion=ingestion, generation=dataclasses.replace(config.generation, model_id=args.llm_model),
+    ).validate()
+    backend = RemoteBackend(config.generation, args.llm_url, "")
+    try:
+        served = backend.ready()
+    except (APIError, TransportError) as exc:
+        raise ConfigurationError(f"Cannot reach the model server at {args.llm_url}.") from exc
+    if not served:
+        raise ConfigurationError(f"The server at {args.llm_url} does not serve {args.llm_model!r}.")
+    captioner = figure_captioner(backend) if args.figures else None
+    return config, lambda: build_pipeline(config, backend=backend, captioner=captioner)
+
+
 def _build_config(args: argparse.Namespace) -> RAGConfig:
     config = RAGConfig.offline() if args.offline else RAGConfig.default()
     if args.low_memory:
@@ -528,6 +557,18 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Run against a dataset that fails BENCHMARK_SPEC.md 5.1. Off by default.",
     )
+    bench.add_argument(
+        "--llm-url",
+        help="Answer with a local OpenAI-compatible server, such as Ollama, instead of loading weights (DD-106).",
+    )
+    bench.add_argument("--llm-model", help="The model name that server serves. Needed with --llm-url.")
+    bench.add_argument(
+        "--figures",
+        type=int,
+        default=0,
+        metavar="N",
+        help="Caption up to N figures per PDF with that server (needs --llm-url and docling).",
+    )
 
     compare_cmd = sub.add_parser(
         "compare-runs",
@@ -710,7 +751,12 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         args.out = args.out or DEFAULT_OUT[args.system]
         judge = LLMJudge(config.generation) if args.judge else None
+        factory = None
         try:
+            if args.llm_url:
+                config, factory = _remote_model(args, config)
+            elif args.llm_model or args.figures:
+                raise ConfigurationError("--llm-model and --figures need --llm-url.")
             run = run_benchmark_cli(
                 questions_path=args.questions,
                 documents_dir=args.pdf_dir,
@@ -722,6 +768,7 @@ def main(argv: list[str] | None = None) -> int:
                 skip_validation=args.skip_validation,
                 progress=_report,
                 resume=args.resume,
+                system_factory=factory,
             )
         except RAGError as exc:
             print(f"{type(exc).__name__}: {exc}", file=sys.stderr)

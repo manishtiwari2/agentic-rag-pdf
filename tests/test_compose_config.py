@@ -77,6 +77,18 @@ def test_cpu_override_runs_offline_without_model_servers(compose_config):
     assert set(services["api"]["depends_on"]) == {"migrate", "redis", "prefetch-models"}
 
 
+def test_laptop_profile_runs_real_models_on_cpu_inside_12_gib(compose_config):
+    services = compose_config("-f", "docker-compose.laptop.yml")
+    assert "deploy" not in services["ollama"]
+    assert services["api"]["depends_on"]["ollama-model"]["condition"] == "service_completed_successfully"
+    for name in ("api", "worker"):
+        assert services[name]["environment"]["RAG_MODEL_DTYPE"] == "bfloat16"
+        assert services[name]["environment"]["RAG_OFFLINE"] == "0"
+    limits = {name: services[name].get("mem_limit") for name in ("ollama", "api", "worker", "postgres", "redis")}
+    assert all(limits.values())
+    assert sum(int(limit) for limit in limits.values()) <= 12 * 1024**3
+
+
 def test_vllm_profile_replaces_ollama_with_the_same_served_alias(compose_config):
     services = compose_config("-f", "docker-compose.vllm.yml", "--profile", "vllm")
     assert {"ollama", "ollama-model"}.isdisjoint(services)

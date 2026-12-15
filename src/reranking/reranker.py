@@ -36,6 +36,7 @@ from typing import Protocol, Sequence, runtime_checkable
 
 from ..config import RerankingConfig
 from ..errors import RerankingError
+from ..retrieval.embeddings import torch_dtype
 from ..retrieval.retriever import RetrievedChunk
 
 
@@ -156,9 +157,7 @@ class CrossEncoderReranker:
         device = self.config.device
         if device == "auto":
             device = "cuda" if torch.cuda.is_available() else "cpu"
-        dtype = torch.float32
-        if device == "cuda" and self.config.dtype in ("auto", "float16"):
-            dtype = torch.float16
+        dtype = torch_dtype(torch, device, self.config.dtype)
 
         try:
             self._tokenizer = AutoTokenizer.from_pretrained(self.model_id, revision=self.config.revision)

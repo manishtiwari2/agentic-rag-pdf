@@ -297,7 +297,7 @@ class ChunkingConfig:
 class EmbeddingConfig:
     model_id: str = "BAAI/bge-m3"
     device: Literal["auto", "cuda", "cpu"] = "auto"
-    dtype: Literal["auto", "float16", "float32"] = "auto"
+    dtype: Literal["auto", "float16", "bfloat16", "float32"] = "auto"
     batch_size: int = 8
     max_length: int = 512
     #: Dimension of the dependency-free hashing embedder.
@@ -352,7 +352,7 @@ class RerankingConfig:
     enabled: bool = True
     model_id: str = "BAAI/bge-reranker-v2-m3"
     device: Literal["auto", "cuda", "cpu"] = "auto"
-    dtype: Literal["auto", "float16", "float32"] = "auto"
+    dtype: Literal["auto", "float16", "bfloat16", "float32"] = "auto"
     batch_size: int = 16
     max_length: int = 512
     #: Size of the fused pool handed to the reranker -- and, with the reranker

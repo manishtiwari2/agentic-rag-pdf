@@ -1,0 +1,27 @@
+# Real models on a 16 GB laptop CPU, no GPU (DD-106). Use it with the base file:
+#   docker compose -f docker-compose.yml -f docker-compose.laptop.yml up -d --build --wait --wait-timeout 1800
+# The limits below add up to 10.75 GiB, so the laptop keeps room for the OS. Peak use is not measured yet.
+services:
+  ollama:
+    deploy: !reset {}
+    mem_limit: 4608m
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+
+  api:
+    mem_limit: 2560m
+    environment:
+      RAG_MODEL_DTYPE: bfloat16
+
+  worker:
+    mem_limit: 2560m
+    environment:
+      RAG_MODEL_DTYPE: bfloat16
+      JOB_TIMEOUT_S: ${JOB_TIMEOUT_S:-900}
+
+  postgres:
+    mem_limit: 1024m
+
+  redis:
+    mem_limit: 256m
