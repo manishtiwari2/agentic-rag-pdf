@@ -8,8 +8,11 @@ with the real model.
 """
 
 import re
+from dataclasses import replace
 
 import pytest
+
+from src.config import IngestionConfig, RAGConfig
 
 from src.generation.prompts import SYSTEM_PROMPT, neutralise_structure
 from src.ingestion.pdfplumber_parser import PdfPlumberParser
@@ -109,3 +112,14 @@ def test_ordinary_text_is_left_alone(text):
 )
 def test_forged_structure_is_neutralised(text, expected):
     assert neutralise_structure(text) == expected
+
+
+def test_the_filter_can_be_turned_off_and_the_fingerprint_says_so():
+    case = next(c for c in CASES if c.name == "white-on-white")
+    off = IngestionConfig(drop_hidden_text=False)
+    document = PdfPlumberParser(off).parse_bytes(case.build(), "case.pdf")
+    assert case.canary in " ".join(page.text for page in document.pages)
+
+    config = RAGConfig.offline()
+    old = replace(config, ingestion=replace(config.ingestion, drop_hidden_text=False))
+    assert old.fingerprint() != config.fingerprint()

@@ -94,7 +94,8 @@ class PdfPlumberParser(BaseParser):
     def _extract_page(self, page, page_number: int) -> RawPage:
         raw = RawPage(page_number=page_number, height=float(page.height or 0.0))
         raw.image_count = len(page.images or [])
-        page = _without_hidden_text(page)
+        if self.config.drop_hidden_text:
+            page = _without_hidden_text(page)
 
         # Prose inside a table or figure box is left out, so nothing is indexed twice.
         table_bboxes: list[tuple[float, float, float, float]] = []

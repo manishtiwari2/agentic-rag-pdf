@@ -250,6 +250,8 @@ class IngestionConfig:
     max_ocr_pixels: int = 20_000_000
     #: Figures to caption per PDF (DD-104). 0 is off. Needs the docling parser.
     max_figures: int = 0
+    #: Skip text a reader cannot see (DD-107). pdfplumber only. Off reproduces runs made before DD-107.
+    drop_hidden_text: bool = True
 
     def __post_init__(self) -> None:
         if type(self.max_figures) is not int or self.max_figures < 0:
@@ -617,6 +619,8 @@ class RAGConfig:
             record["generation"].pop("strict_evidence_budget")
         if not self.ingestion.max_figures:
             record["ingestion"].pop("max_figures")
+        if not self.ingestion.drop_hidden_text:
+            record["ingestion"].pop("drop_hidden_text")
         if for_index and self.retrieval.strategy == "adaptive":
             record["retrieval"]["strategy"] = "agentic"
         blob = json.dumps(record, sort_keys=True, default=str)

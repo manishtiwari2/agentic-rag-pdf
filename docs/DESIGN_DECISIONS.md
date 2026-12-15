@@ -4408,7 +4408,11 @@ stops a request after 20 s, which a CPU caption would exceed.
 1. The pdfplumber parser drops characters a reader cannot see: text under
    2 pt, text outside the page, and white text that is not on a coloured box,
    curve or image (white on a dark table header stays). Text a PDF marks
-   invisible is kept, because OCR'd scans store their text that way.
+   invisible is kept, because OCR'd scans store their text that way. A new
+   setting `ingestion.drop_hidden_text` (default on) turns it off. Off is left
+   out of the fingerprint, so it matches runs made before DD-107; the two
+   stored-baseline tests in `tests/test_hybrid.py` use it, because the filter
+   changes the old `doc3.pdf` chunks and `results/` may not be rewritten.
 2. `neutralise_structure` (in `src/generation/prompts.py`) rewrites document
    text before any prompt shows it: `[C3]` anywhere becomes `(C3)`; a line that
    is only `EVIDENCE`, `QUESTION`, `PASSAGES`, `JSON`, `Answer` or `[n]` gets
