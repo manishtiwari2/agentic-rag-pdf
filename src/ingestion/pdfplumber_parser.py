@@ -94,6 +94,7 @@ class PdfPlumberParser(BaseParser):
     def _extract_page(self, page, page_number: int) -> RawPage:
         raw = RawPage(page_number=page_number, height=float(page.height or 0.0))
         raw.image_count = len(page.images or [])
+        page = _without_hidden_text(page)
 
         # Prose inside a table or figure box is left out, so nothing is indexed twice.
         table_bboxes: list[tuple[float, float, float, float]] = []
@@ -207,6 +208,54 @@ class PdfPlumberParser(BaseParser):
             if rendered:
                 results.append((rendered, bbox))  # type: ignore[arg-type]
         return results
+
+
+# ---------------------------------------------------------------------------
+# Hidden text (DD-107)
+# ---------------------------------------------------------------------------
+
+#: Text smaller than this cannot be read by a person.
+_MIN_VISIBLE_PT = 2.0
+
+
+def _is_white(color) -> bool:
+    """True for white in gray, RGB or CMYK. Patterns and missing colours are not white."""
+    try:
+        values = [float(v) for v in (color if isinstance(color, (tuple, list)) else (color,))]
+    except (TypeError, ValueError):
+        return False
+    if len(values) == 4:
+        return all(v <= 0.01 for v in values)
+    return len(values) in (1, 3) and all(v >= 0.99 for v in values)
+
+
+def _without_hidden_text(page):
+    """The page without characters a reader cannot see.
+
+    Dropped: tiny text, text outside the page, and white text that is not on a
+    coloured box or an image (white on a dark table header stays). Text that a
+    PDF marks invisible is kept, because OCR'd scans store their text that way.
+    """
+    page_x0, page_top, page_x1, page_bottom = page.bbox
+    backdrops = [
+        (r["x0"], r["top"], r["x1"], r["bottom"])
+        for r in [*page.rects, *page.curves]
+        if r.get("fill") and not _is_white(r.get("non_stroking_color"))
+    ] + [(i["x0"], i["top"], i["x1"], i["bottom"]) for i in page.images]
+
+    def visible(obj) -> bool:
+        if obj.get("object_type") != "char":
+            return True
+        if float(obj.get("size") or 0) < _MIN_VISIBLE_PT:
+            return False
+        x_mid, y_mid = (obj["x0"] + obj["x1"]) / 2, (obj["top"] + obj["bottom"]) / 2
+        if not (page_x0 <= x_mid <= page_x1 and page_top <= y_mid <= page_bottom):
+            return False
+        if _is_white(obj.get("non_stroking_color")):
+            return any(x0 <= x_mid <= x1 and top <= y_mid <= bottom for x0, top, x1, bottom in backdrops)
+        return True
+
+    return page.filter(visible)
 
 
 # ---------------------------------------------------------------------------

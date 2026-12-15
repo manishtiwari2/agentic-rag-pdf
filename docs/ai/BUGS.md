@@ -5,6 +5,8 @@ Type: bug, AI mistake (hallucinated or wrong AI output), or regression.
 
 | # | Date | Type | What happened | Where | Status |
 |---|---|---|---|---|---|
+| 21 | 2026-12-15 | bug | Text from a PDF could forge prompt structure: a `[C2]` line, a `QUESTION` line or a chat token went into the prompt unchanged, and a quoted `[C3]` would be cited to the wrong page. | `src/generation/evidence.py`, agent prompts | Fixed on `feat/adversarial-pdfs`, DD-107. |
+| 20 | 2026-12-15 | bug | Hidden text (white, under 2 pt, off the page) was indexed and shown to the model. | `src/ingestion/pdfplumber_parser.py` | Fixed on `feat/adversarial-pdfs`, DD-107. Invisible render-mode text, pymupdf and docling are not covered. |
 | 19 | 2026-11-28 | bug | The AI docs described signed cookies and fail-open verification after the web stack had switched to opaque database sessions and fail-closed defaults. | `docs/ai/ENV.template.md`, `docs/ai/MENTAL-MODEL.md` | Fixed in P8.3. The docs now describe the running stack and its settings. |
 | 18 | 2026-11-28 | bug | The standalone generator fetched its default Hugging Face weights and tokenizer from a moving branch. | `src/generation/backends.py` | Fixed by pinning the default Qwen checkpoint in P8.1. |
 | 17 | 2026-11-28 | bug | The PostgreSQL test fixture can pick up `public.alembic_version` and attempt to downgrade the app schema if it is run against a migrated database. | `tests/conftest.py` | Fixed in P8.2. Each module migrates a fresh database. A check against a migrated override preserved its version and data. |

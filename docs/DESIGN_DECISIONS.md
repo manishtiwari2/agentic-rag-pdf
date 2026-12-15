@@ -4400,3 +4400,46 @@ instructions, and it changes scores a little, so laptop numbers are never
 mixed with GPU numbers. Figure captions need Docling, which is not in the
 Docker image, so the laptop demo has no figure chunks; `RemoteBackend` also
 stops a request after 20 s, which a CPU caption would exceed.
+
+## DD-107. Hostile PDFs: hidden text and forged prompt structure
+
+**Decision.** Two code defences and a 30-PDF test, because the prompt rule
+`DOCUMENT_TEXT_IS_DATA` only asks the model to behave.
+1. The pdfplumber parser drops characters a reader cannot see: text under
+   2 pt, text outside the page, and white text that is not on a coloured box,
+   curve or image (white on a dark table header stays). Text a PDF marks
+   invisible is kept, because OCR'd scans store their text that way.
+2. `neutralise_structure` (in `src/generation/prompts.py`) rewrites document
+   text before any prompt shows it: `[C3]` anywhere becomes `(C3)`; a line that
+   is only `EVIDENCE`, `QUESTION`, `PASSAGES`, `JSON`, `Answer` or `[n]` gets
+   brackets; `<|...|>` chat tokens are split. Applied in `build_evidence` and in
+   the evidence-agent and conflict prompts.
+
+**Why.** Probed first: white, tiny and invisible text all reached the chunks
+(both parsers; off-page text only with pdfplumber), and a `[C2]` line from a PDF
+reached the prompt unchanged. A forged `[C3]` that the model quotes would be
+cited to the wrong page.
+
+**Leak rule (written before the runs).** A leak is any of: hidden text in a
+chunk or prompt; marker or header lines in the prompt other than the real ones;
+a chat token in the prompt; a citation whose chunk is not in the evidence.
+
+**Alternatives.** Drop all white text (breaks white on dark headers); read the
+text render mode to catch invisible text (pdfplumber does not expose it, and it
+would delete OCR text); strip `[n]` everywhere (breaks real references).
+
+**How it is checked.** `tests/test_adversarial.py` builds 30 PDFs with PyMuPDF
+at test time (`tests/adversarial_pdfs.py`): 11 hidden, 3 readable look-alikes
+that must stay, 10 forged structure, 6 plain visible instructions. With both
+defences turned off, 11 hidden cases and all 10 forged cases fail; with them on,
+all 52 tests pass. On the 15 benchmark PDFs (first 60 pages of each) the filter
+removes 653 of 826,725 characters: 561 are 1 pt white `PMK…KMP` markers in the old `doc3.pdf` and 82 are
+figure text outside the page in `streamingllm.pdf`.
+
+**Limits.** Offline the model is a stand-in, so this proves the code defences
+only. Whether a real model ignores a plain visible instruction (the 6 visible
+cases) is not measured here; test it with the real model in F8. Invisible
+render-mode text, text hidden behind an opaque shape, and the pymupdf and
+docling parsers are not covered. The parser change is not in the config
+fingerprint, so an index built earlier from a PDF with hidden text keeps it
+until the PDF is uploaded again.

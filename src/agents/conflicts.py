@@ -34,7 +34,7 @@ from ..config import RULE_CONFLICT_DETECTOR, ConflictConfig
 from ..generation.citations import Citation
 from ..generation.evidence import EvidenceItem, build_evidence
 from ..generation.generator import GeneratedAnswer
-from ..generation.prompts import ABSTENTION_SENTENCE, DOCUMENT_TEXT_IS_DATA
+from ..generation.prompts import ABSTENTION_SENTENCE, DOCUMENT_TEXT_IS_DATA, neutralise_structure
 from ..versioning import DocumentVersion, compare_versions
 from ..retrieval.retriever import RetrievedChunk
 from .text import JSONParseError, content_terms, extract_json, sentences, stem, truncate
@@ -397,7 +397,9 @@ def _evidence_number(
         if item.chunk_id == retrieved.chunk_id:
             return item.number
     number = len(evidence) + 1
-    evidence.append(EvidenceItem(number=number, text=retrieved.chunk.text, retrieved=retrieved))
+    evidence.append(
+        EvidenceItem(number=number, text=neutralise_structure(retrieved.chunk.text), retrieved=retrieved)
+    )
     return number
 
 
