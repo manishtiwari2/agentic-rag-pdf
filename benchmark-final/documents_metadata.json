@@ -1,0 +1,102 @@
+{
+  "graphrag.pdf": {
+    "title": "From Local to Global: A GraphRAG Approach to Query-Focused Summarization",
+    "category": "research_paper",
+    "pages": 26,
+    "source_url": "https://arxiv.org/abs/2404.16130",
+    "license": "CC-BY-4.0",
+    "redistributable": true,
+    "sha256": "730f1a9f38d16689900969a3eeeb1b31e45eda1dcc1f37a043afa90aff76c867",
+    "retrieved": "2026-12-15"
+  },
+  "m3-embedding.pdf": {
+    "title": "M3-Embedding: Multi-Linguality, Multi-Functionality, Multi-Granularity Text Embeddings Through Self-Knowledge Distillation",
+    "category": "research_paper",
+    "pages": 18,
+    "source_url": "https://arxiv.org/abs/2402.03216",
+    "license": "CC-BY-4.0",
+    "redistributable": true,
+    "sha256": "eb38e53565da260dc1f3d49708f45441936447a7f3c7d7ef025ff62ea3e1e575",
+    "retrieved": "2026-12-15"
+  },
+  "mistral-7b.pdf": {
+    "title": "Mistral 7B",
+    "category": "research_paper",
+    "pages": 9,
+    "source_url": "https://arxiv.org/abs/2310.06825",
+    "license": "CC-BY-4.0",
+    "redistributable": true,
+    "sha256": "dfbac4e7035344b305c947481f2e7e8a02f7a24a563917eb6e47f6591d14c5ae",
+    "retrieved": "2026-12-15"
+  },
+  "nist-ai-rmf.pdf": {
+    "title": "Artificial Intelligence Risk Management Framework (AI RMF 1.0)",
+    "category": "government_report",
+    "pages": 48,
+    "source_url": "https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf",
+    "license": "public-domain",
+    "redistributable": true,
+    "sha256": "7576edb531d9848825814ee88e28b1795d3a84b435b4b797d3670eafdc4a89f1",
+    "retrieved": "2026-12-15"
+  },
+  "nist-csf-2.pdf": {
+    "title": "The NIST Cybersecurity Framework (CSF) 2.0",
+    "category": "government_report",
+    "pages": 32,
+    "source_url": "https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf",
+    "license": "public-domain",
+    "redistributable": true,
+    "sha256": "3c31f46fee98cac0c4323453e5109291a213b4de7fef8c058af9bf67f717433c",
+    "retrieved": "2026-12-15"
+  },
+  "qlora.pdf": {
+    "title": "QLoRA: Efficient Finetuning of Quantized LLMs",
+    "category": "research_paper",
+    "pages": 26,
+    "source_url": "https://arxiv.org/abs/2305.14314",
+    "license": "CC-BY-4.0",
+    "redistributable": true,
+    "sha256": "33a4e757c19d6ea8d3cca8958fce8fe405e290272e135c99ee66065c775d5bd1",
+    "retrieved": "2026-12-15"
+  },
+  "raptor.pdf": {
+    "title": "RAPTOR: Recursive Abstractive Processing for Tree-Organized Retrieval",
+    "category": "research_paper",
+    "pages": 23,
+    "source_url": "https://arxiv.org/abs/2401.18059",
+    "license": "CC-BY-4.0",
+    "redistributable": true,
+    "sha256": "01319e2e6e6ecfd504ee1bbda41d023f9e060bd3505ab3c161baa1d6d696cf75",
+    "retrieved": "2026-12-15"
+  },
+  "react.pdf": {
+    "title": "ReAct: Synergizing Reasoning and Acting in Language Models",
+    "category": "research_paper",
+    "pages": 33,
+    "source_url": "https://arxiv.org/abs/2210.03629",
+    "license": "CC-BY-4.0",
+    "redistributable": true,
+    "sha256": "f285b0971ae4a790e402fb93966bed3adde2cf0a04977d08b2b40d6ab0cace69",
+    "retrieved": "2026-12-15"
+  },
+  "self-rag.pdf": {
+    "title": "Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection",
+    "category": "research_paper",
+    "pages": 30,
+    "source_url": "https://arxiv.org/abs/2310.11511",
+    "license": "CC-BY-4.0",
+    "redistributable": true,
+    "sha256": "d9eaa1398abac0df67a9d0933a5bf8b6d9d83d2e72da2a486073cd842dd52978",
+    "retrieved": "2026-12-15"
+  },
+  "streamingllm.pdf": {
+    "title": "Efficient Streaming Language Models with Attention Sinks",
+    "category": "research_paper",
+    "pages": 21,
+    "source_url": "https://arxiv.org/abs/2309.17453",
+    "license": "CC-BY-4.0",
+    "redistributable": true,
+    "sha256": "e8a7de67c7c57642648362651b4cf64fd852467e18865a298916a36098314819",
+    "retrieved": "2026-12-15"
+  }
+}

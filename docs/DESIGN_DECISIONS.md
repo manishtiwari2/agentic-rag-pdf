@@ -4320,3 +4320,36 @@ image yet, so the setting stays off until it is added. `RemoteBackend` allows 20
 (DD-103), too short for a CPU caption; fine on a T4. Captions depend on the
 model, so changing the model needs a new index. No figure question has been
 scored yet; that waits for the final benchmark (F6).
+
+## DD-105. Final test set: ten licence-clean PDFs and an enforced mix
+
+**Decision.** `benchmark-final/` holds 10 PDFs: 8 arXiv papers under CC-BY 4.0
+(Mistral 7B, M3-Embedding, StreamingLLM, GraphRAG, RAPTOR, Self-RAG, QLoRA,
+ReAct) and 2 NIST reports that are public domain (AI RMF 1.0, CSF 2.0). The
+manifest records source URL, licence, page count, sha256 and date for each. A
+new `figure` question type is allowed. `validate-benchmark --final` also checks
+the final-set rules: 8 to 12 documents, only `CC-BY-4.0` or `public-domain`,
+a source URL and sha256 for every file, at least 100 questions with at least
+30 `table`, 20 `figure` and 25 `unanswerable`, and both splits present. Scoring
+stays the deterministic scorer in `src/evaluation/metrics.py`; the LLM judge
+stays off. The rules and the 40% dev / 60% eval split are in
+`benchmark-final/README.md`, written before any run.
+
+**Why.** DD-099 asks for a new set with human gold. The old set has no figure
+questions. Putting the rules in the checker means a short or unlicensed set
+fails before any result is made.
+
+**Alternatives.** Reuse `benchmark/`; take PDFs from the web without a licence
+check; let a model write the questions; keep the rules only in a README.
+
+**How it is checked.** `tests/test_final_benchmark.py`: the checker passes a
+complete set and reports a bad licence, a missing source or hash, too few or
+too many documents, a document with no licence record, too few figure
+questions and a one-split set. A test also reads the committed manifest and
+checks every file hash and licence.
+
+**Limits.** `questions.json` is empty until the gold is written by a person, so
+`--final` fails today on counts only. CC-BY covers the paper; a figure inside
+may come from a third party. The PDFs add about 36 MB to the repository
+(StreamingLLM alone is 16 MB). Several PDFs are LLM papers, so every question
+must be answerable from the PDF page alone.

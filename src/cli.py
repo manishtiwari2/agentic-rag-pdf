@@ -476,6 +476,9 @@ def main(argv: list[str] | None = None) -> int:
     validate_cmd.add_argument("--questions", default=str(DEFAULT_QUESTIONS_PATH))
     validate_cmd.add_argument("--documents-dir", default=str(DEFAULT_DOCUMENTS_DIR))
     validate_cmd.add_argument("--manifest", default=str(DEFAULT_MANIFEST_PATH))
+    validate_cmd.add_argument(
+        "--final", action="store_true", help="Also check the final test set rules (DD-105)."
+    )
 
     bench = sub.add_parser(
         "run-benchmark",
@@ -753,7 +756,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     if args.command == "validate-benchmark":
-        result = validate_benchmark(args.questions, args.documents_dir, args.manifest)
+        result = validate_benchmark(args.questions, args.documents_dir, args.manifest, final=args.final)
         print(result.report())
         return 0 if result.ok else 1
 
