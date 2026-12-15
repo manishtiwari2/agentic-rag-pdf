@@ -9,6 +9,7 @@ Add a row per merged PR. If no AI was used, write "none". A human
 | Date | PR / task | Subsystem | AI tool and model | Human reviewer |
 |---|---|---|---|---|
 | 2026-12-11 | #78 | Qwen3-VL-4B pin and base64 image path in `RemoteBackend`, DD-103 | Claude Code, Sonnet 5.5 | Manish |
+| 2026-12-15 | #86 | Hidden-text filter, `neutralise_structure`, 30 hostile test PDFs, DD-107 | Claude Code, Sonnet 5.5 | Manish |
 | 2026-12-15 | #84 | Laptop compose profile, `RAG_MODEL_DTYPE`, `seed_demo`, remote-model benchmark flags, Kaggle notebook, DD-106 | Claude Code, Sonnet 5.5 | Manish |
 | 2026-12-15 | #82 | Final benchmark PDFs, manifest, `--final` check, `figure` question type, DD-105 | Claude Code, Sonnet 5.5 | Manish |
 | 2026-12-12 | #80 | Figure captions at upload, `figure` chunk type, caption prompt, DD-104 | Claude Code, Sonnet 5.5 | Manish |

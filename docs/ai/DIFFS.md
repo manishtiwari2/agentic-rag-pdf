@@ -6,6 +6,7 @@ hash with `git log -n 1 --oneline main`.
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
 | 2026-12-11 | #78 | bf2f677 | Qwen3-VL-4B pinned (Ollama tag, HF revision), `RemoteBackend` sends one image, DD-103 | Manish |
+| 2026-12-15 | #86 | c30c5ae | Hostile PDFs: hidden-text filter (`ingestion.drop_hidden_text`), `neutralise_structure`, 30 adversarial test PDFs, DD-107 | Manish |
 | 2026-12-15 | #84 | fecee29 | Laptop profile (`docker-compose.laptop.yml`, bf16 retrieval models), demo seed script, `run-benchmark --llm-url/--figures`, Kaggle notebook, DD-106 | Manish |
 | 2026-12-15 | #82 | a1a3c5f | Final benchmark: ten licence-clean PDFs with manifest, `figure` question type, `validate-benchmark --final`, empty questions file, DD-105 | Manish |
 | 2026-12-12 | #80 | 101cfe3 | Figure captions at upload: Docling pictures cropped, described by the VLM, stored as `figure` chunks (off by default, max 8 per PDF), DD-104 | Manish |
