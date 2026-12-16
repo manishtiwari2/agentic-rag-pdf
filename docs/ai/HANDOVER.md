@@ -8,8 +8,8 @@
 - Adaptive refuses with `model_call_cap` if it cannot finish. The API turns the refinement counterfactual off. The cap is not in the index fingerprint.
 - Tests: `tests/test_call_cap.py` (11). Full suite 1032 passed, 2 skipped. Ruff clean on changed files (2 old errors in `test_evaluation.py`, `test_hybrid.py`).
 - Not measured: answer quality at cap 3 with a real model. That belongs to F8.
-- Not pushed. Commit is local. Ask Manish before any push or PR.
+- Merged: PR #88 (the cap, `de878fa`) and PR #89 (log rows, `6128ec5`). PR #86 has no row in `DIFFS.md` yet.
+- Untracked, never stage: `HANDOFF.md`, `source/`, `docs/FINAL_CHECKS_SELF.md`, `docs/PROJECT_SUMMARY.md`. Ask before any push, PR or merge.
 - F6 still open: Manish writes about 120 questions into `benchmark-final/questions.json`. Check with `validate-benchmark --final`.
-- Next: F7 item 2 (thumbs up/down tied to request id), item 3 (network-blocked test), item 5 (refresh `DEPENDENCIES.md`). Then F8.
-- Docker Desktop must run for the full suite (about 5 to 12 min).
-- Commands: `python -m pytest -o addopts= -q 2>&1 | tail -8`, `python -m pytest -o addopts= -q tests/test_call_cap.py`.
+- Next: F7 item 5 (refresh `DEPENDENCIES.md`, smallest), then item 2 (thumbs up/down tied to request id), item 3 (network-blocked test). Then F8.
+- Docker Desktop must run for the full suite (about 5 to 12 min). Commands: `python -m pytest -o addopts= -q 2>&1 | tail -8`, `python -m pytest -o addopts= -q tests/test_call_cap.py`.
