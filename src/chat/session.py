@@ -24,6 +24,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
 from ..agents.text import content_terms
+from ..call_budget import can_spend
 from ..deadlines import run_question
 from ..generation.backends import LLMBackend, ScriptedBackend
 from ..generation.prompts import ABSTENTION_SENTENCE, DOCUMENT_TEXT_IS_DATA
@@ -133,13 +134,17 @@ class LLMRewriter:
 
     name = "llm"
 
-    def __init__(self, backend: LLMBackend, fallback: Rewriter | None = None) -> None:
+    def __init__(self, backend: LLMBackend, fallback: Rewriter | None = None, reserve: int = 1) -> None:
         self.backend = backend
         self.fallback = fallback or RuleBasedRewriter()
+        #: Calls the question still needs after the rewrite (DD-108).
+        self.reserve = reserve
 
     def rewrite(self, question: str, history: list[Turn]) -> Rewrite:
         if not history:
             return Rewrite(standalone=question, rewriter=self.name)
+        if not can_spend(1, self.reserve):
+            return replace(self.fallback.rewrite(question, history), rewriter=self.name, fallback=True)
         raw = self.backend.generate(REWRITE_SYSTEM_PROMPT, _rewrite_prompt(question, history))
         candidate = _first_line(raw)
         if (
@@ -165,9 +170,9 @@ def _first_line(raw: str) -> str:
 def build_rewriter(pipeline: Any) -> Rewriter:
     """The LLM rewriter when a generation model is loaded, the rules otherwise."""
     backend = pipeline.backend
-    if isinstance(backend, ScriptedBackend):
+    if isinstance(getattr(backend, "inner", backend), ScriptedBackend):
         return RuleBasedRewriter()
-    return LLMRewriter(backend)
+    return LLMRewriter(backend, reserve=getattr(pipeline, "reserved_calls", 1))
 
 
 class ChatSession:
@@ -196,7 +201,10 @@ class ChatSession:
             rewrite = self.rewriter.rewrite(question, history)
             return rewrite, self.pipeline.ask(rewrite.standalone)
 
-        rewrite, result = run_question(self.pipeline.config.generation.question_timeout_s, answer)
+        config = self.pipeline.config
+        rewrite, result = run_question(
+            config.generation.question_timeout_s, answer, config.agents.max_model_calls
+        )
         self.turns += 1
         self.history.append(
             Turn(question=question, standalone=rewrite.standalone, answer=result.answer)

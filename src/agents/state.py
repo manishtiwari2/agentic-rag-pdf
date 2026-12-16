@@ -73,6 +73,8 @@ class AgentState:
         default_factory=lambda: {"planner": 0, "evidence_controller": 0, "generator": 0, "verifier": 0}
     )
     diagnostic_model_calls: int = 0
+    #: Components that used their rules because the call cap left no call for them (DD-108).
+    calls_skipped: list[str] = field(default_factory=list)
     reranker_calls: int = 0
     llm_decisions: int = 0
     llm_parse_failures: int = 0
@@ -111,6 +113,7 @@ class AgentState:
             "refinement_counterfactual": self.counterfactual,
             "model_calls": dict(self.model_calls),
             "diagnostic_model_calls": self.diagnostic_model_calls,
+            **({"calls_skipped": list(self.calls_skipped)} if self.calls_skipped else {}),
             "reranker_calls": self.reranker_calls,
             "llm_decisions": self.llm_decisions,
             "llm_parse_failures": self.llm_parse_failures,

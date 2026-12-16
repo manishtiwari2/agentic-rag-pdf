@@ -452,6 +452,9 @@ class AgentConfig:
     verifier_support_threshold: float = 0.5
     #: Regenerations after a failed verification before abstaining (DD-054).
     max_regenerations: int = 1
+    #: Most calls to the generation model one question may make, all
+    #: components together (DD-108). The generator and the verifier are reserved.
+    max_model_calls: int = 3
 
 
 @dataclass(frozen=True)
@@ -598,6 +601,17 @@ class RAGConfig:
             return 1
         return a.max_retrieval_iterations
 
+    @property
+    def model_call_cap_matters(self) -> bool:
+        """Can ``agents.max_model_calls`` change a run? Only if a component besides the generator may use the model."""
+        a = self.agents
+        llm_agent = self.is_agentic and (
+            (a.planner_enabled and a.planner == "llm")
+            or (a.evidence_controller_enabled and a.evidence_controller == "llm")
+            or (a.verification_enabled and a.verifier == "llm")
+        )
+        return llm_agent or (self.conflicts.enabled and self.conflicts.detector == "llm")
+
     def fingerprint(self, *, for_index: bool = False) -> str:
         """Stable hash for a run or a stored index."""
         record = dataclasses.asdict(self)
@@ -613,6 +627,12 @@ class RAGConfig:
             record["reranking"].pop("revision")
         if for_index or not self.uses_missing_term_hint:
             record["agents"].pop("missing_term_hint")
+        if for_index:
+            # DD-108: a diagnostic that cannot change an index, so the API may turn it off.
+            record["agents"]["record_refinement_counterfactual"] = True
+        if for_index or not self.model_call_cap_matters:
+            # DD-108: the cap changes nothing for a run whose agents use rules.
+            record["agents"].pop("max_model_calls")
         if for_index or not self.uses_table_calculator:
             record["agents"].pop("table_calculator")
         if for_index or not self.generation.strict_evidence_budget:
@@ -665,6 +685,11 @@ class RAGConfig:
                 else {}
             ),
             **self._describe_agents(),
+            **(
+                {"max_model_calls": self.agents.max_model_calls}
+                if self.model_call_cap_matters
+                else {}
+            ),
             "estimated_vram_gb": self.estimate_vram_gb(),
         }
 
@@ -832,6 +857,11 @@ class RAGConfig:
             )
         if a.max_regenerations < 0:
             raise ConfigurationError("agents.max_regenerations must not be negative.")
+        if a.max_model_calls < 2:
+            raise ConfigurationError(
+                "agents.max_model_calls must be at least 2: the generator and "
+                "the verifier each need one call."
+            )
         for name in ("sufficiency_threshold", "verifier_support_threshold"):
             value = getattr(a, name)
             if not 0.0 <= value <= 1.0:
