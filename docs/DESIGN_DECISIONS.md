@@ -4447,3 +4447,57 @@ render-mode text, text hidden behind an opaque shape, and the pymupdf and
 docling parsers are not covered. The parser change is not in the config
 fingerprint, so an index built earlier from a PDF with hidden text keeps it
 until the PDF is uploaded again.
+
+## DD-108. Hard cap of 3 model calls per question
+
+**Decision.** One question may make at most `agents.max_model_calls` (default 3)
+calls to the generation model.
+1. **What counts.** Every call: planner, evidence controller, generator,
+   verifier, the LLM conflict detector and the chat follow-up rewriter. Reranker
+   calls do not count (a reranker is not the generation model).
+2. **Where it is kept.** The generator's backend is wrapped in `BudgetedBackend`.
+   The agents, the conflict detector and the rewriter all use that backend, so
+   every call is counted in one place. Over the cap it raises
+   `CallBudgetExceeded`. The budget is opened by `run_question` and nested
+   questions (adaptive, chat) share it.
+3. **Reserved calls.** The generator and the verifier are reserved (2 calls, or 1
+   if the verifier is not an LLM). Helpers (planner, controller, conflict
+   detector, rewriter) may spend a call only if that still leaves the reserved
+   calls free. If not, they use their rule-based version (0 calls). Skipped
+   helpers are listed in `calls_skipped` in the agent record.
+4. **Regeneration** needs the reserved calls. If they are not left, it is
+   skipped and the answer is refused as `verification_failed`.
+5. **The verifier is never skipped** and an answer is never returned unverified
+   because of the cap.
+6. **`adaptive`** shares one budget. If the reserved calls are not left for the
+   agentic fallback, it refuses with `stop_reason="model_call_cap"` and
+   `abstention_source="call_cap"`.
+7. **Diagnostic calls** (the refinement counterfactual) run outside the budget
+   (`unbudgeted()`). The API turns the counterfactual off.
+8. **Fingerprint.** `max_model_calls` is left out of the index fingerprint, and
+   out of the config fingerprint when it cannot matter (no LLM agent, no LLM
+   conflict detector). The counterfactual flag is fixed for the index
+   fingerprint. So stored indexes and baselines stay valid.
+
+**Why.** Without a cap a question can use 7 calls (planner 1, controller 2,
+generator 2, verifier 2), and `adaptive` can add a second pass. The LLM conflict
+detector and the rewriter add more. A cap gives a known worst-case latency and
+cost per question. Reserving the generator and verifier keeps the trust claim:
+the cap removes optional helpers, not the check on the answer.
+
+**Alternatives.** Count only generator and verifier calls (looser: a question
+could still use 5 or more). Always refuse at the cap (safe, but refuses many
+answerable questions). Let the helpers keep priority and skip the verifier
+(could return an unverified answer). Pass a budget object through every
+component (more code, and a missed call site would go uncounted).
+
+**How it is checked.** `tests/test_call_cap.py` uses a scripted model that always
+asks for more calls (every agent on the LLM, verification that fails once). It
+checks that without the cap one question uses more than 3 calls, that with the
+cap `model_calls` never goes above it for `agentic` and `adaptive`, that the
+verifier still runs, that a skipped regeneration is refused, that the backend
+raises over the cap, that the rewriter falls back to rules, and that a cap below
+2 is a configuration error.
+
+**Limits.** With a real model the planner or controller will often lose its
+call at cap 3, which may lower answer quality. This is measured only in F8.

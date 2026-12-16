@@ -1,12 +1,15 @@
 # Handover (keep to 15 lines; overwrite each session)
 
-- Updated 2026-12-15. Goal: final product for sir, due 27 Dec 2026. Plan: `docs/prompts/final-product.md`.
-- Merged: F1, F2, F3, F4 and F6 tooling (PR #82, 10 PDFs in `benchmark-final/`). Log PRs up to #83.
-- F5 (branch `feat/laptop-profile`, DD-106) is built and tested, not merged yet.
-- F5 laptop: `docker-compose.laptop.yml` (real models on CPU, limits add up to 10.75 GiB, `RAG_MODEL_DTYPE=bfloat16` for embedder and reranker). Demo library: `DEMO_PASSWORD=... python -m src.api.seed_demo`.
-- F5 Kaggle: `notebooks/kaggle_benchmark.ipynb` (from `build_notebooks.py`) serves Qwen3-VL with Ollama. `run-benchmark` got `--llm-url --llm-model --figures N`; `build_pipeline` takes a `captioner`.
-- Not measured or run: laptop RAM peak and latency, and the Kaggle notebook. Both belong to F8. Tag `v1.0-final` does not exist; create it on the release commit before the Kaggle run (needs Manish's yes).
-- Limits: Docling is not in the Docker image (no figure chunks on the laptop); `RemoteBackend` 20 s request cap is too short for a CPU caption.
-- F6 still open: Manish writes about 120 questions into `benchmark-final/questions.json` (30 table, 20 figure, 25 unanswerable; 40% dev, 60% eval). Check with `validate-benchmark --final` (see `benchmark-final/README.md`).
-- Next: finish the questions, F7 (hardening), F8 (final run and pitch). Docker Desktop must run for the full suite (about 12 min).
-- Commands: `python -m pytest -o addopts= -q 2>&1 | tail -8`, `python notebooks/build_notebooks.py`, `python -m src.cli validate-benchmark`.
+- Updated 2026-12-16. Goal: final product for sir, due 27 Dec 2026. Plan: `docs/prompts/final-product.md`.
+- Merged: F1 to F5, F6 tooling, PR #86 (adversarial PDFs, DD-107). Tag `v1.0-final` does not exist yet (needs Manish's yes).
+- Smoke test done: full suite passed, CPU profile built, all containers healthy. Offline stand-in models abstain with `evidence_insufficient` on real PDFs. A real answer needs the laptop profile or Kaggle (F8).
+- F7 item 1 done on branch `feat/hardening` (DD-108): cap of 3 model calls per question, `agents.max_model_calls`.
+- How: `src/call_budget.py` (`BudgetedBackend`, ContextVar budget). `run_question(seconds, work, calls)` opens it. Generator and verifier are reserved; planner, controller, conflict detector and rewriter fall back to rules when short.
+- Adaptive refuses with `model_call_cap` if it cannot finish. The API turns the refinement counterfactual off. The cap is not in the index fingerprint.
+- Tests: `tests/test_call_cap.py` (11). Full suite 1032 passed, 2 skipped. Ruff clean on changed files (2 old errors in `test_evaluation.py`, `test_hybrid.py`).
+- Not measured: answer quality at cap 3 with a real model. That belongs to F8.
+- Not pushed. Commit is local. Ask Manish before any push or PR.
+- F6 still open: Manish writes about 120 questions into `benchmark-final/questions.json`. Check with `validate-benchmark --final`.
+- Next: F7 item 2 (thumbs up/down tied to request id), item 3 (network-blocked test), item 5 (refresh `DEPENDENCIES.md`). Then F8.
+- Docker Desktop must run for the full suite (about 5 to 12 min).
+- Commands: `python -m pytest -o addopts= -q 2>&1 | tail -8`, `python -m pytest -o addopts= -q tests/test_call_cap.py`.

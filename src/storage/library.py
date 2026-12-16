@@ -278,6 +278,7 @@ class DocumentLibrary:
     ) -> RAGResult:
         return run_question(
             self.config.generation.question_timeout_s, lambda: self._ask(user_id, question, version_ids, turns),
+            self.config.agents.max_model_calls,
         )
 
     def _ask(self, user_id: UUID, question: str, version_ids: Sequence[UUID], turns: Sequence[Turn]) -> RAGResult:

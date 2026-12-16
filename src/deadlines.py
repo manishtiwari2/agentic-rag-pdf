@@ -6,6 +6,7 @@ from threading import BoundedSemaphore, Thread
 from time import monotonic
 from typing import Callable, TypeVar
 
+from .call_budget import question_calls
 from .errors import DeadlineExceeded
 from .request_log import request_scope
 
@@ -60,8 +61,8 @@ def run_bounded(operation: str, seconds: float, slots: BoundedSemaphore, work: C
         _deadline.reset(token)
 
 
-def run_question(seconds: float, work: Callable[[], T]) -> T:
-    with request_scope("question"):
+def run_question(seconds: float, work: Callable[[], T], calls: int | None = None) -> T:
+    with request_scope("question"), question_calls(calls):
         if _deadline.get() is not None:
             remaining_seconds()
             return work()

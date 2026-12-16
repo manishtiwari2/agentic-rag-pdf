@@ -13,6 +13,7 @@ import time
 from dataclasses import dataclass, field
 
 from ..agents.text import missing_question_terms
+from ..call_budget import BudgetedBackend
 from ..config import GenerationConfig
 from ..retrieval.retriever import RetrievedChunk
 from .abstention import AbstentionVerdict, detect_abstention
@@ -70,7 +71,9 @@ class GroundedGenerator:
         *, hint_missing_terms: bool = False, table_calculator: bool = False,
     ) -> None:
         self.config = config or GenerationConfig()
-        self.backend = backend or build_backend(self.config)
+        backend = backend or build_backend(self.config)
+        # The one backend every component shares, so every call is counted (DD-108).
+        self.backend = backend if isinstance(backend, BudgetedBackend) else BudgetedBackend(backend)
         self.hint_missing_terms = hint_missing_terms
         self.table_calculator = table_calculator
 

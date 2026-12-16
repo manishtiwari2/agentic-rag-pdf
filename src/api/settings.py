@@ -98,9 +98,11 @@ class Settings:
         ingestion = config.ingestion
         if self.max_figures and not self.offline:
             ingestion = replace(ingestion, parser="docling", max_figures=self.max_figures)
+        # The refinement counterfactual is an extra model call that no user sees (DD-108).
+        agents = replace(config.agents, record_refinement_counterfactual=False)
         return replace(
             config, ingestion=ingestion, retrieval=replace(config.retrieval, strategy=self.retrieval_strategy),
-            embedding=embedding, generation=generation,
+            agents=agents, embedding=embedding, generation=generation,
             reranking=reranking,
             conflicts=replace(config.conflicts, enabled=True),
         )

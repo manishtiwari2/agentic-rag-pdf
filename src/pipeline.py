@@ -51,7 +51,7 @@ from .agents.evidence import (
     RuleBasedEvidenceController,
     build_evidence_controller,
 )
-from .agents.planner import Planner, build_planner
+from .agents.planner import Planner, RuleBasedPlanner, build_planner
 from .agents.refinement import MissingTermsRefiner, Refiner
 from .agents.state import AgentState, RetrievalRound
 from .agents.verifier import (
@@ -65,6 +65,7 @@ from .agents.verifier import (
     build_verifier,
     unavailable,
 )
+from .call_budget import can_spend, unbudgeted
 from .chunking.base import Chunk, build_chunker
 from .config import RAGConfig
 from .deadlines import remaining_seconds, run_question
@@ -399,10 +400,16 @@ class _RetrieveThenGenerate:
 
     # -- querying -----------------------------------------------------------
 
+    @property
+    def reserved_calls(self) -> int:
+        """Model calls kept free for what must still run after a helper (DD-108)."""
+        return 1
+
     def ask(self, question: str, top_k: int | None = None) -> RAGResult:
         return run_question(
             self.config.generation.question_timeout_s,
             lambda: self._ask(question, top_k),
+            self.config.agents.max_model_calls,
         )
 
     def _ask(self, question: str, top_k: int | None) -> RAGResult:
@@ -531,9 +538,10 @@ class _RetrieveThenGenerate:
             self._conflict_detector = build_conflict_detector(
                 self.config.conflicts, backend, label=self.config.generation.model_id
             )
-        report = self._conflict_detector.detect(
-            question, retrieved, self.versions, self.source_names
-        )
+        detector = self._conflict_detector
+        if not can_spend(1, self.reserved_calls):
+            detector = build_conflict_detector(self.config.conflicts)
+        report = detector.detect(question, retrieved, self.versions, self.source_names)
         generated, policy = apply_policy(
             question,
             retrieved,
@@ -735,6 +743,20 @@ class AgenticRAGPipeline(HybridRAGPipeline):
                 self.refiner = refiner or MissingTermsRefiner(agents)
         if agents.verification_enabled:
             self.verifier = verifier or build_verifier(agents, shared, label)
+        self._rule_planner = RuleBasedPlanner(agents)
+        self._rule_controller = RuleBasedEvidenceController(agents)
+
+    @property
+    def reserved_calls(self) -> int:
+        """Calls kept for the generator and an LLM verifier (DD-108)."""
+        return 1 + int(self.verifier is not None and self.config.agents.verifier == "llm")
+
+    def _affordable(self, kind: str, component, rules, name: str, state: AgentState):
+        """``component``, or its rules when its model call would use the ones the answer needs."""
+        if kind != "llm" or can_spend(1, self.reserved_calls):
+            return component
+        state.calls_skipped.append(name)
+        return rules
 
     # -- the retrieval loop -------------------------------------------------
 
@@ -779,7 +801,8 @@ class AgenticRAGPipeline(HybridRAGPipeline):
         agents = self.config.agents
         queries = [question]
         if self.planner is not None:
-            plan = self.planner.plan(question)
+            planner = self._affordable(agents.planner, self.planner, self._rule_planner, "planner", state)
+            plan = planner.plan(question)
             state.planner = plan.to_record()
             state.count(
                 "planner",
@@ -837,9 +860,11 @@ class AgenticRAGPipeline(HybridRAGPipeline):
                 break
 
             can_retrieve_again = self.refiner is not None and iteration < cap
-            decision = self.evidence_controller.assess(
-                question, queries, context, can_retrieve_again
+            controller = self._affordable(
+                agents.evidence_controller, self.evidence_controller, self._rule_controller,
+                "evidence_controller", state,
             )
+            decision = controller.assess(question, queries, context, can_retrieve_again)
             state.count(
                 "evidence_controller",
                 decision.model_calls,
@@ -1208,6 +1233,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
             verification.status == VERIFICATION_FAILED
             and regenerations < self.config.agents.max_regenerations
         ):
+            if not can_spend(self.reserved_calls):
+                state.calls_skipped.append("regeneration")
+                break
             by_number = {e.number: e.chunk_id for e in generated.evidence}
             blamed = {
                 by_number[n] for n in verification.blamed_evidence if n in by_number
@@ -1248,12 +1276,13 @@ class AgenticRAGPipeline(HybridRAGPipeline):
             or not self.config.agents.record_refinement_counterfactual
         ):
             return None
-        first = self._generate(question, outcome.first_context, state, diagnostic=True)
-        final = (
-            draft
-            if draft is not None
-            else self._generate(question, context, state, diagnostic=True)
-        )
+        with unbudgeted():  # DD-108: instrumentation, not part of the answer
+            first = self._generate(question, outcome.first_context, state, diagnostic=True)
+            final = (
+                draft
+                if draft is not None
+                else self._generate(question, context, state, diagnostic=True)
+            )
         changed = _normalized(first.answer) != _normalized(final.answer)
         state.counterfactual = {
             "first_round_context": [r.chunk_id for r in outcome.first_context],
@@ -1323,9 +1352,9 @@ class AdaptiveRAGPipeline(AgenticRAGPipeline):
 
         conflict = draft.metadata.get("conflict_policy") == POLICY_REFUSED
         accepted = state.verification_status == VERIFICATION_PASSED
+        outcome = _LoopOutcome(ranking, pool, ANSWER, context)
         if conflict or accepted:
             state.stop_reason = "conflict_refused" if conflict else "verified"
-            outcome = _LoopOutcome(ranking, pool, ANSWER, context)
             result = self._finish(
                 k,
                 outcome,
@@ -1350,6 +1379,15 @@ class AdaptiveRAGPipeline(AgenticRAGPipeline):
             reason = "evidence_insufficient"
         else:
             reason = f"verification_{state.verification_status}"
+        if not can_spend(self.reserved_calls):
+            # DD-108: no calls are left for a fallback generator and verifier.
+            state.stop_reason = "model_call_cap"
+            result = self._finish(
+                k, outcome, self._refuse(draft.evidence, reason), state, stages,
+                started=started, retrieved_at=retrieved_at, abstention_source="call_cap",
+            )
+            result.metadata.update(adaptive_path="first_pass", adaptive_reason=reason)
+            return result
         fallback_started = time.perf_counter()
         result = self._run_agentic(question, k, first_ranking=(pool, ranking))
         metadata = result.metadata
