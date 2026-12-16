@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-16 | #88 | de878fa | Hard cap of 3 model calls per question (`agents.max_model_calls`): `BudgetedBackend`, reserved generator and verifier, rule fallbacks for helpers, adaptive refuses with `model_call_cap`, DD-108 | Manish |
 | 2026-12-11 | #78 | bf2f677 | Qwen3-VL-4B pinned (Ollama tag, HF revision), `RemoteBackend` sends one image, DD-103 | Manish |
 | 2026-12-15 | #84 | fecee29 | Laptop profile (`docker-compose.laptop.yml`, bf16 retrieval models), demo seed script, `run-benchmark --llm-url/--figures`, Kaggle notebook, DD-106 | Manish |
 | 2026-12-15 | #82 | a1a3c5f | Final benchmark: ten licence-clean PDFs with manifest, `figure` question type, `validate-benchmark --final`, empty questions file, DD-105 | Manish |
