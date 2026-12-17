@@ -16,6 +16,8 @@ commit both.
 
 * ``kaggle_benchmark.ipynb`` runs the final test set (``benchmark-final/``) on a
   Kaggle T4 with the final model served by Ollama.
+* ``colab_demo.ipynb`` runs the whole web app on a Colab T4 and gives a public
+  https link for a tester (DD-111).
 
 All clone the repository at a pinned tag, never a branch (DD-034), and call
 ``src/``; none copies it. None contains a result number: metrics are read from
@@ -37,7 +39,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 DELIVERABLE = HERE / "agentic_pdf_rag.ipynb"
 GPU_RUNNER = HERE / "gpu_benchmark_run.ipynb"
 KAGGLE_RUNNER = HERE / "kaggle_benchmark.ipynb"
-#: Not created yet: tag the release commit before the Kaggle run (DD-034).
+COLAB_DEMO = HERE / "colab_demo.ipynb"
+#: The release tag. The Kaggle run and the Colab demo both clone it (DD-034).
 KAGGLE_REF = "v1.0-final"
 #: The Docling requirement of pyproject.toml and the Ollama version of docker-compose.yml.
 DOCLING_SPEC = "docling>=2.157,<3"
@@ -747,6 +750,20 @@ print("Wrote", archive)
     return _notebook(cells)
 
 
+SH = '''
+def sh(*command, **env):
+    """Run a command, stream its output into this cell, stop the notebook if it fails."""
+    print("$", " ".join(map(str, command)), flush=True)
+    process = subprocess.Popen([str(c) for c in command], stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, bufsize=1,
+                               env=dict(os.environ, PYTHONUNBUFFERED="1", **env))
+    for line in process.stdout:
+        if "FontBBox" not in line:  # a harmless pdfplumber warning, once per page
+            print(line, end="", flush=True)
+    if process.wait() != 0:
+        raise subprocess.CalledProcessError(process.returncode, command)
+'''
+
 KAGGLE_SETUP = '''
 import os, pathlib, subprocess, sys, time, urllib.request
 
@@ -756,19 +773,7 @@ OUT = pathlib.Path("/kaggle/working/final-2026")
 R = OUT / "results"          # never the repository's results/
 R.mkdir(parents=True, exist_ok=True)
 
-
-def sh(*command):
-    """Run a command, stream its output into this cell, stop the notebook if it fails."""
-    print("$", " ".join(map(str, command)), flush=True)
-    process = subprocess.Popen([str(c) for c in command], stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, text=True, bufsize=1,
-                               env=dict(os.environ, PYTHONUNBUFFERED="1"))
-    for line in process.stdout:
-        if "FontBBox" not in line:  # a harmless pdfplumber warning, once per page
-            print(line, end="", flush=True)
-    if process.wait() != 0:
-        raise subprocess.CalledProcessError(process.returncode, command)
-
+''' + SH + '''
 
 CODE = pathlib.Path("/kaggle/working/agentic-pdf-rag")
 if not CODE.exists():
@@ -778,11 +783,11 @@ sys.path.insert(0, str(CODE))
 sh(sys.executable, "-m", "pip", "install", "-q", "-r", "requirements-models.txt", "{docling}")
 '''
 
-KAGGLE_OLLAMA = '''
+OLLAMA = '''
 OLLAMA_VERSION = "{ollama}"   # the version docker-compose.yml pins
 subprocess.run("curl -fsSL https://ollama.com/install.sh | sh", shell=True, check=True,
                env=dict(os.environ, OLLAMA_VERSION=OLLAMA_VERSION))
-server = subprocess.Popen(["ollama", "serve"], stdout=open("/kaggle/working/ollama.log", "w"),
+server = subprocess.Popen(["ollama", "serve"], stdout=open("{log}", "w"),
                           stderr=subprocess.STDOUT)
 for _ in range(60):
     try:
@@ -791,12 +796,14 @@ for _ in range(60):
     except OSError:
         time.sleep(2)
 else:
-    raise RuntimeError("Ollama did not start. See /kaggle/working/ollama.log")
+    raise RuntimeError("Ollama did not start. See {log}")
 
 from src.api.settings import Settings
 MODEL = Settings.llm_model    # the same model the app serves
 sh("ollama", "pull", MODEL)
-LLM = ["--llm-url", "http://127.0.0.1:11434/v1", "--llm-model", MODEL, "--figures", "8"]
+'''
+
+KAGGLE_OLLAMA = OLLAMA + '''LLM = ["--llm-url", "http://127.0.0.1:11434/v1", "--llm-model", MODEL, "--figures", "8"]
 COMMON = ["--questions", "benchmark-final/questions.json", "--pdf-dir", "benchmark-final/documents", *LLM]
 '''
 
@@ -840,7 +847,7 @@ print(torch.cuda.get_device_name(0))
         _md("## 2. Code at the pinned tag and dependencies (with Docling for tables and figures)"),
         _code(KAGGLE_SETUP.format(ref=ref, repo=REPO_URL, docling=DOCLING_SPEC)),
         _md("## 3. Ollama and the model"),
-        _code(KAGGLE_OLLAMA.format(ollama=OLLAMA_VERSION)),
+        _code(KAGGLE_OLLAMA.format(ollama=OLLAMA_VERSION, log="/kaggle/working/ollama.log")),
         _md("## 4. Record which commit produced the run"),
         _code('''
 commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
@@ -923,6 +930,158 @@ print("Wrote", shutil.make_archive("/kaggle/working/final-2026", "zip", root_dir
     return _notebook(cells, _KAGGLE_METADATA)
 
 
+COLAB_DEMO_SETUP = '''
+import os, pathlib, re, secrets, subprocess, sys, time, urllib.request
+
+REF = "{ref}"   # the pinned release tag (DD-034)
+REPO_URL = "{repo}"
+LOGS = pathlib.Path("/content/logs")
+LOGS.mkdir(exist_ok=True)
+
+''' + SH + '''
+
+def start(name, *command):
+    """Start a server in the background. It keeps running after the cell ends."""
+    return subprocess.Popen([str(c) for c in command], stdout=open(LOGS / f"{{name}}.log", "w"),
+                            stderr=subprocess.STDOUT)
+
+
+CODE = pathlib.Path("/content/agentic-pdf-rag")
+if not CODE.exists():
+    sh("git", "clone", "--depth", "1", "--branch", REF, REPO_URL, CODE)
+os.chdir(CODE)
+sys.path.insert(0, str(CODE))
+sh(sys.executable, "-m", "pip", "install", "-q", "-e", ".[api,postgres,retrieval-models]")
+'''
+
+
+def colab_demo(ref: str) -> nbformat.NotebookNode:
+    cells = [
+        _md(f"""
+# Live demo on Colab (for a tester)
+
+Colab has no Docker, so this notebook starts the same services as `docker-compose.yml` by hand: PostgreSQL 16 with
+pgvector, Redis, Ollama with the app's model, the API and the worker. Then `cloudflared` opens a free public
+**https** link to the app (DD-111).
+
+1. *Runtime → Change runtime type → T4 GPU*.
+2. *Runtime → Run all*. Setup takes about 10 to 15 minutes. Step 6 prints the link.
+3. Send the link to the tester. Keep this tab open during the test slot.
+
+Limits: the session stops after a few hours or when idle. The link changes on every start. Uploads are lost when
+the session ends. Run the notebook once per session; to start again, use *Runtime → Disconnect and delete runtime*.
+
+Pinned code version: `{ref}`.
+"""),
+        _md("## 1. GPU check"),
+        _code('''
+import subprocess
+print(subprocess.run(["nvidia-smi"], capture_output=True, text=True).stdout)
+import torch
+assert torch.cuda.is_available(), "No GPU: Runtime -> Change runtime type -> T4 GPU"
+print(torch.cuda.get_device_name(0))
+'''),
+        _md("## 2. Code at the pinned tag and its Python packages"),
+        _code(COLAB_DEMO_SETUP.format(ref=ref, repo=REPO_URL)),
+        _md("""
+## 3. PostgreSQL 16 with pgvector, Redis and Tesseract
+
+The PostgreSQL apt repository has the same major versions as the Docker images. The passwords are random and
+new for every session; nobody needs to type them.
+"""),
+        _code('''
+PGDG = pathlib.Path("/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc")
+sh("install", "-d", PGDG.parent)
+sh("curl", "-fsSLo", PGDG, "https://www.postgresql.org/media/keys/ACCC4CF8.asc")
+codename = subprocess.run(["lsb_release", "-cs"], capture_output=True, text=True, check=True).stdout.strip()
+pathlib.Path("/etc/apt/sources.list.d/pgdg.list").write_text(
+    f"deb [signed-by={PGDG}] https://apt.postgresql.org/pub/repos/apt {codename}-pgdg main\\n")
+sh("apt-get", "update", "-qq")
+sh("apt-get", "install", "-y", "-qq", "postgresql-16", "postgresql-16-pgvector", "redis-server",
+   "tesseract-ocr", "tesseract-ocr-eng")
+
+ADMIN_PASSWORD, APP_PASSWORD = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
+sh("pg_ctlcluster", "16", "main", "start")
+# The SQL goes in on stdin, so the password is not in the process list.
+subprocess.run(["runuser", "-u", "postgres", "--", "psql", "-v", "ON_ERROR_STOP=1"], text=True, check=True,
+               input=f"CREATE ROLE rag_admin LOGIN SUPERUSER PASSWORD '{ADMIN_PASSWORD}';\\n"
+                     "CREATE DATABASE rag OWNER rag_admin;\\n")
+sh("redis-server", "--daemonize", "yes")
+'''),
+        _md("## 4. Ollama and the app's model (on the GPU)"),
+        _code(OLLAMA.format(ollama=OLLAMA_VERSION, log="/content/logs/ollama.log")),
+        _md("""
+## 5. The public https link
+
+`cloudflared` gives a free `trycloudflare.com` link with no account. It must start before the API: the browser
+sends the link as its `Origin`, and the API refuses a write from an origin it does not know.
+"""),
+        _code('''
+sh("curl", "-fsSLo", "/usr/local/bin/cloudflared",
+   "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64")
+sh("chmod", "+x", "/usr/local/bin/cloudflared")
+start("cloudflared", "cloudflared", "tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:8000")
+for _ in range(60):
+    found = re.search(r"https://[-a-z0-9]+\\.trycloudflare\\.com", (LOGS / "cloudflared.log").read_text())
+    if found:
+        break
+    time.sleep(2)
+else:
+    raise RuntimeError(f"No tunnel link. See {LOGS / 'cloudflared.log'}")
+LINK = found.group(0)
+print("Tunnel:", LINK)
+'''),
+        _md("""
+## 6. Database tables, models, API and worker
+
+The same commands as the `migrate`, `prefetch-models`, `api` and `worker` services of `docker-compose.yml`.
+"""),
+        _code('''
+DB = "postgresql+psycopg://{}@127.0.0.1:5432/rag"
+os.environ.update(
+    DATABASE_URL=DB.format("rag_app"), PGPASSWORD=APP_PASSWORD, REDIS_URL="redis://127.0.0.1:6379/0",
+    RAG_CODE_VERSION=REF, LLM_BASE_URL="http://127.0.0.1:11434/v1", LLM_MODEL=MODEL,
+    CORS_ORIGINS=LINK,
+    # The memory limit counts address space, and CUDA reserves far more than it uses: no limit on the GPU.
+    JOB_MEMORY_BYTES=str(2**40),
+)
+sh(sys.executable, "-m", "src.storage.bootstrap",
+   DATABASE_URL=DB.format("rag_admin"), PGPASSWORD=ADMIN_PASSWORD, RAG_DB_PASSWORD=APP_PASSWORD)
+sh(sys.executable, "-m", "src.api.prefetch_models")
+start("api", sys.executable, "-m", "uvicorn", "src.api.app:create_app", "--factory",
+      "--host", "127.0.0.1", "--port", "8000")
+start("worker", "arq", "src.api.worker.WorkerSettings")
+for _ in range(150):
+    try:
+        urllib.request.urlopen("http://127.0.0.1:8000/ready", timeout=5).close()
+        break
+    except OSError:
+        time.sleep(4)
+else:
+    raise RuntimeError(f"The API is not ready. See {LOGS / 'api.log'}")
+print("=" * 20, "Send this link to the tester:", LINK, "=" * 20)
+'''),
+        _md("""
+## 7. Demo library (optional)
+
+Uploads the 10 PDFs of `benchmark-final/documents` through the API as a demo user, so the tester can ask
+questions at once. Each PDF takes a few minutes. The tester can also register their own account and upload.
+"""),
+        _code('''
+DEMO_PASSWORD = secrets.token_urlsafe(12)
+print("Demo login: demo@example.com /", DEMO_PASSWORD)
+sh(sys.executable, "-m", "src.api.seed_demo", DEMO_PASSWORD=DEMO_PASSWORD)
+'''),
+        _md("## 8. Status and logs (run when something looks wrong)"),
+        _code('''
+for name in ("cloudflared", "ollama", "api", "worker"):
+    print(f"--- {name}: last 15 lines")
+    print("\\n".join((LOGS / f"{name}.log").read_text().splitlines()[-15:]))
+'''),
+    ]
+    return _notebook(cells)
+
+
 def build(ref: str = DEFAULT_REF, kaggle_ref: str = KAGGLE_REF) -> dict[pathlib.Path, str]:
     """The notebooks' contents, keyed by path, without writing them."""
     for name in (ref, kaggle_ref):
@@ -932,6 +1091,7 @@ def build(ref: str = DEFAULT_REF, kaggle_ref: str = KAGGLE_REF) -> dict[pathlib.
         DELIVERABLE: nbformat.writes(deliverable(ref)) + "\n",
         GPU_RUNNER: nbformat.writes(gpu_runner(ref)) + "\n",
         KAGGLE_RUNNER: nbformat.writes(kaggle_runner(kaggle_ref)) + "\n",
+        COLAB_DEMO: nbformat.writes(colab_demo(kaggle_ref)) + "\n",
     }
 
 

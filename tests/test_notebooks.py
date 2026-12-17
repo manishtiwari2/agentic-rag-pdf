@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT / "notebooks"))
 import build_notebooks  # noqa: E402
 
 NOTEBOOKS = [build_notebooks.DELIVERABLE, build_notebooks.GPU_RUNNER]
-GENERATED = [*NOTEBOOKS, build_notebooks.KAGGLE_RUNNER]
+GENERATED = [*NOTEBOOKS, build_notebooks.KAGGLE_RUNNER, build_notebooks.COLAB_DEMO]
 
 
 def _read(path: pathlib.Path):
@@ -53,8 +53,9 @@ class TestGeneratedNotHandEdited:
     def test_the_notebook_is_valid(self, path):
         nbformat.validate(_read(path))
 
-    def test_every_code_cell_of_the_deliverable_is_explained_first(self):
-        cells = _read(build_notebooks.DELIVERABLE).cells
+    @pytest.mark.parametrize("path", [build_notebooks.DELIVERABLE, build_notebooks.COLAB_DEMO], ids=lambda p: p.name)
+    def test_every_code_cell_is_explained_first(self, path):
+        cells = _read(path).cells
         for before, cell in zip(cells, cells[1:]):
             if cell.cell_type == "code":
                 assert before.cell_type == "markdown", cell.source[:80]
@@ -121,6 +122,31 @@ class TestGpuRunner:
         for field in ("peak_vram_gb", "llm_parse_failure_rate", "seconds per question",
                       "estimated full run"):
             assert field in self.SOURCE
+
+
+class TestColabDemo:
+    SOURCE = "\n".join(_code(build_notebooks.COLAB_DEMO))
+
+    def test_it_clones_the_release_tag(self):
+        (ref,) = re.findall(r'^REF = "([^"]+)"', self.SOURCE, flags=re.M)
+        assert ref == build_notebooks.KAGGLE_REF and '"--branch", REF' in self.SOURCE
+
+    def test_it_runs_the_compose_commands(self):
+        compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        for module in ("src.storage.bootstrap", "src.api.prefetch_models", "src.api.worker.WorkerSettings"):
+            assert module in compose and module in self.SOURCE
+        assert '"src.api.app:create_app", "--factory"' in self.SOURCE
+        assert '"-m", "src.api.seed_demo"' in self.SOURCE
+
+    def test_the_tunnel_link_is_an_allowed_origin_before_the_api_starts(self):
+        assert self.SOURCE.index("LINK = found.group(0)") < self.SOURCE.index("CORS_ORIGINS=LINK")
+        assert self.SOURCE.index("CORS_ORIGINS=LINK") < self.SOURCE.index('start("api"')
+
+    def test_the_model_comes_from_the_app_settings_and_passwords_are_random(self):
+        assert "Settings.llm_model" in self.SOURCE and "LLM_MODEL=MODEL" in self.SOURCE
+        assert "qwen3" not in self.SOURCE.lower()
+        assert re.findall(r'PASSWORD = "', self.SOURCE) == []
+        assert "secrets.token_urlsafe" in self.SOURCE
 
 
 class TestKaggleRunner:

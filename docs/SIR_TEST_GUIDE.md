@@ -1,9 +1,9 @@
 # Test guide: Agentic PDF RAG
 
-Thank you for testing. The app answers questions about your English PDFs, and every answer cites its page. Everything runs on my laptop. No cloud AI is used.
+Thank you for testing. The app answers questions about your English PDFs, and every answer cites its page. It runs on a free Colab GPU that I start for each test slot. No paid cloud AI is used.
 
 ## Open it
-1. Open the link I sent (it starts with `https://`). It works only while my laptop is on.
+1. Open the link I sent (it starts with `https://`). It works only during the test slot we agreed (see below).
 2. Click **Register**, make an account with any email and a password of at least 12 characters, then log in.
 
 ## Try these (about 20 minutes)
@@ -26,6 +26,13 @@ For any answer that looks wrong, send:
 Anything else is welcome too: things that are confusing, slow or broken.
 
 ## Known limits
-- It runs on a laptop CPU, so an answer can take a while.
-- Questions about charts and pictures are weak on this laptop setup. Figure reading needs a GPU.
+- An answer can take up to a minute.
+- Questions about charts and pictures are weak. Figure reading is off in this demo.
 - Only English PDFs with a text layer are supported.
+
+## Test slots
+- We agree on a time slot (about 2 hours). I start the app 15 minutes before and send you a new link.
+- The link changes every slot. An old link does not work.
+- Everything you upload is deleted when the slot ends. Please send your notes before it ends.
+- If the page stops loading during the slot, message me and I restart it (about 15 minutes).
+- For a quick start, you can log in with the demo account I send you. It already has 10 PDFs.
