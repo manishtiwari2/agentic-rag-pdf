@@ -142,6 +142,10 @@ class TestColabDemo:
         assert self.SOURCE.index("LINK = found.group(0)") < self.SOURCE.index("CORS_ORIGINS=LINK")
         assert self.SOURCE.index("CORS_ORIGINS=LINK") < self.SOURCE.index('start("api"')
 
+    def test_the_model_is_loaded_before_the_api_and_never_unloaded(self):
+        assert 'OLLAMA_KEEP_ALIVE="-1"' in self.SOURCE
+        assert self.SOURCE.index("/api/generate") < self.SOURCE.index('start("api"')
+
     def test_the_model_comes_from_the_app_settings_and_passwords_are_random(self):
         assert "Settings.llm_model" in self.SOURCE and "LLM_MODEL=MODEL" in self.SOURCE
         assert "qwen3" not in self.SOURCE.lower()

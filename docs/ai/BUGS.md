@@ -5,6 +5,7 @@ Type: bug, AI mistake (hallucinated or wrong AI output), or regression.
 
 | # | Date | Type | What happened | Where | Status |
 |---|---|---|---|---|---|
+| 22 | 2026-12-17 | bug | Colab demo: every question failed with "Model call timed out". Loading the model takes over 20 s, the app stops waiting for a first reply at 20 s, and Ollama then cancels the load, so it never finished. Ollama also unloads after 5 idle minutes. | `notebooks/build_notebooks.py` (`OLLAMA`), `src/api/llm.py:50` | Fixed on `fix/colab-model-warmup`: `OLLAMA_KEEP_ALIVE=-1` and a load before the API starts. Docker Compose still uses the 5-minute default. |
 | 21 | 2026-12-15 | bug | Text from a PDF could forge prompt structure: a `[C2]` line, a `QUESTION` line or a chat token went into the prompt unchanged, and a quoted `[C3]` would be cited to the wrong page. | `src/generation/evidence.py`, agent prompts | Fixed on `feat/adversarial-pdfs`, DD-107. |
 | 20 | 2026-12-15 | bug | Hidden text (white, under 2 pt, off the page) was indexed and shown to the model. | `src/ingestion/pdfplumber_parser.py` | Fixed on `feat/adversarial-pdfs`, DD-107. Invisible render-mode text, pymupdf and docling are not covered. |
 | 19 | 2026-11-28 | bug | The AI docs described signed cookies and fail-open verification after the web stack had switched to opaque database sessions and fail-closed defaults. | `docs/ai/ENV.template.md`, `docs/ai/MENTAL-MODEL.md` | Fixed in P8.3. The docs now describe the running stack and its settings. |
