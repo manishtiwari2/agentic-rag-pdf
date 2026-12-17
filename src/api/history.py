@@ -32,7 +32,7 @@ class History:
         m = messages.c
         with tenant_transaction(self.engine, owner) as conn:
             self._chat(conn, owner, chat_id)
-            query = select(m.id, m.role, m.content, m.citations, m.created_at).where(
+            query = select(m.id, m.role, m.content, m.citations, m.request_id, m.rating, m.created_at).where(
                 m.user_id == owner, m.chat_id == chat_id,
             )
             if before is not None:
@@ -51,7 +51,7 @@ class History:
 
     def save(
         self, owner: UUID, chat_id: UUID, question: str, answer: str, citations: list[dict], *,
-        version_ids: tuple[UUID, ...], new: bool,
+        version_ids: tuple[UUID, ...], new: bool, request_id: str,
     ) -> None:
         with tenant_transaction(self.engine, owner) as conn:
             # Keep document deletion from racing the final access check and history write.
@@ -61,7 +61,17 @@ class History:
             else:
                 self._chat(conn, owner, chat_id, lock=True)
             conn.execute(messages.insert(), [
-                {"user_id": owner, "chat_id": chat_id, "role": "user", "content": question, "citations": []},
-                {"user_id": owner, "chat_id": chat_id, "role": "assistant", "content": answer, "citations": citations},
+                {"user_id": owner, "chat_id": chat_id, "role": "user", "content": question, "citations": [], "request_id": None},
+                {"user_id": owner, "chat_id": chat_id, "role": "assistant", "content": answer, "citations": citations,
+                 "request_id": request_id},
             ])
             conn.execute(audit_log.insert().values(user_id=owner, action="ask", resource_id=chat_id))
+
+    def rate(self, owner: UUID, request_id: str, rating: str) -> None:
+        m = messages.c
+        with tenant_transaction(self.engine, owner) as conn:
+            result = conn.execute(messages.update().where(
+                m.user_id == owner, m.request_id == request_id,
+            ).values(rating=rating))
+            if result.rowcount == 0:
+                raise ApiError(404, "not_found", "No answer matches this request.")
