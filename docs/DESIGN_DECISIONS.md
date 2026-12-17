@@ -4530,3 +4530,15 @@ tied to the logs). Free-text comments (more privacy risk, not asked for).
 **How it is checked.** `test_thumbs_rating_is_tied_to_the_request_and_its_owner`
 in `tests/test_api.py`: rating saved and replaced, shown on the chat page, other
 user gets 404, bad input gets 422, no CSRF token gets 403.
+
+## DD-110. Final questions written by AI from the PDF text, with a human audit
+
+**Decision.** The 120 questions in `benchmark-final/questions.json` were written by Claude (five helper agents, two PDFs each), not by a person. This replaces rule 1 of `benchmark-final/README.md` ("written by a person"). Manish asked for it on 2026-12-17. Each agent worked from text extracted with PyMuPDF, never from memory, and wrote a short gold answer, 1-based evidence pages and alternative wordings. IDs are in document order. The dev/eval split is about 40/60 per question type, spread over the documents, with seed 2026.
+
+**Why.** The final run (F8) needs the questions, and they were not written. The counts follow DD-105: 35 table, 25 figure, 25 unanswerable (false premise or a fact the PDF does not give, 2 to 3 per PDF), 35 text and multi-part. Every document has 11 to 13 questions.
+
+**Alternatives.** A person writes all 120 (the original plan; slower). A person writes only the gold for questions the AI proposes.
+
+**How it is checked.** `validate-benchmark --final` passes. A script re-checked every answerable question: the gold answer, or an alternative, is in the text of its evidence page (91 of the 95 answerable ones match. Of the other 4, one matches once a line-break hyphen is removed ("cross-GPU"). Three are figure labels inside images: I looked at the rendered page for two, and only the writing agent looked at the third, CSF Fig. 6 on page 18). Each unanswerable question was searched for in the whole PDF text and not found. `tests/test_final_benchmark.py` now asserts the set passes.
+
+**Limits.** An AI wrote and checked the gold, so the rule "no model writes or checks gold" no longer holds for the questions. It still holds for scoring: no LLM judge. The human audit in README rule 6 is now the main safeguard. Manish should check at least 20% of the questions, and all `table` and `figure` ones that look odd, before the final run. Several questions may be easy for a model that has seen these well-known papers. Gold for table cells depends on the text order of the extraction.
