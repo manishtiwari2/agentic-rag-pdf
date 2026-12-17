@@ -5,6 +5,10 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-17 | #93 | e7539c4 | `DEPENDENCIES.md` refreshed from `pyproject.toml` (extras, groups, htmx licence, images) | Manish |
+| 2026-12-17 | #92 | e5b60d3 | `tests/test_no_network.py`: offline dense and agentic runs with outside sockets and DNS blocked | Manish |
+| 2026-12-17 | #91 | e8dce7a | Thumbs up/down tied to the request id: `POST /feedback`, migration 0005, `messages.request_id` and `rating`, chat buttons, DD-109 | Manish |
+| 2026-12-15 | #86 | c30c5ae | 30 adversarial PDFs and `tests/test_adversarial.py`, parser and evidence fixes, DD-107 | Manish |
 | 2026-12-16 | #88 | de878fa | Hard cap of 3 model calls per question (`agents.max_model_calls`): `BudgetedBackend`, reserved generator and verifier, rule fallbacks for helpers, adaptive refuses with `model_call_cap`, DD-108 | Manish |
 | 2026-12-11 | #78 | bf2f677 | Qwen3-VL-4B pinned (Ollama tag, HF revision), `RemoteBackend` sends one image, DD-103 | Manish |
 | 2026-12-15 | #84 | fecee29 | Laptop profile (`docker-compose.laptop.yml`, bf16 retrieval models), demo seed script, `run-benchmark --llm-url/--figures`, Kaggle notebook, DD-106 | Manish |

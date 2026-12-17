@@ -8,6 +8,10 @@ Add a row per merged PR. If no AI was used, write "none". A human
 
 | Date | PR / task | Subsystem | AI tool and model | Human reviewer |
 |---|---|---|---|---|
+| 2026-12-17 | #93 | `DEPENDENCIES.md` refresh | Claude Code, Sonnet 5.5 | Manish |
+| 2026-12-17 | #92 | Network-blocked test `test_no_network.py` | Claude Code, Sonnet 5.5 | Manish |
+| 2026-12-17 | #91 | Thumbs up/down: `/feedback`, migration 0005, chat buttons, DD-109 | Claude Code, Sonnet 5.5 | Manish |
+| 2026-12-15 | #86 | Adversarial PDFs, parser and evidence fixes, DD-107 | Claude Code, Sonnet 5.5 | Manish |
 | 2026-12-16 | #88 | Model-call cap: `call_budget.py`, `BudgetedBackend`, helper fallbacks, `calls_skipped`, DD-108 | Claude Code, Sonnet 5.5 | Manish |
 | 2026-12-11 | #78 | Qwen3-VL-4B pin and base64 image path in `RemoteBackend`, DD-103 | Claude Code, Sonnet 5.5 | Manish |
 | 2026-12-15 | #84 | Laptop compose profile, `RAG_MODEL_DTYPE`, `seed_demo`, remote-model benchmark flags, Kaggle notebook, DD-106 | Claude Code, Sonnet 5.5 | Manish |
