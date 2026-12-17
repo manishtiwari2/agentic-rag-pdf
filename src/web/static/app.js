@@ -200,6 +200,35 @@ function citationLinks(citations) {
   return links;
 }
 
+function feedbackButtons(requestId) {
+  const group = document.createElement("div");
+  group.className = "feedback";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Rate this answer");
+  group.dataset.requestId = requestId;
+  for (const [rating, label] of [["up", "Helpful"], ["down", "Not helpful"]]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.rating = rating;
+    button.setAttribute("aria-pressed", "false");
+    button.textContent = label;
+    group.append(button);
+  }
+  return group;
+}
+
+document.querySelector("#messages")?.addEventListener("click", async (event) => {
+  const button = event.target.closest(".feedback button");
+  if (!button) return;
+  const group = button.parentElement;
+  const response = await fetch("/feedback", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({ request_id: group.dataset.requestId, rating: button.dataset.rating }),
+  });
+  if (!response.ok) return;
+  for (const other of group.children) other.setAttribute("aria-pressed", String(other === button));
+});
+
 function rememberChat(form, chatId, title) {
   if (form.dataset.chatId) return;
   form.dataset.chatId = chatId;
@@ -300,6 +329,7 @@ question?.addEventListener("submit", async (event) => {
         pending.content.before(note);
       }
       if (data.citations.length) pending.article.append(citationLinks(data.citations));
+      pending.article.append(feedbackButtons(result.headers.get("X-Request-ID")));
       rememberChat(question, data.chat_id, text);
       question.elements.question.value = "";
       messages.scrollTop = messages.scrollHeight;

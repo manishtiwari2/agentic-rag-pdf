@@ -4501,3 +4501,32 @@ raises over the cap, that the rewriter falls back to rules, and that a cap below
 
 **Limits.** With a real model the planner or controller will often lose its
 call at cap 3, which may lower answer quality. This is measured only in F8.
+
+## DD-109. Thumbs up/down tied to the request id
+
+**Decision.** A user can rate each saved answer "up" or "down" with `POST /feedback`
+(`{"request_id": ..., "rating": "up"|"down"}`, session and CSRF token required).
+1. **Request id.** The id of the `/ask` call (the `X-Request-ID` header) is saved
+   on the assistant message in `messages.request_id`. User rows and old rows
+   have none.
+2. **Rating.** It is saved in `messages.rating` (`up`, `down` or empty). A new
+   rating replaces the old one. Migration `0005_message_feedback` adds both
+   columns, a check on the rating and a unique index on `(user_id, request_id)`.
+3. **Owner only.** The update runs in the owner's tenant transaction (row level
+   security). Another user's request id, or an unknown one, gives `404`. A bad
+   id or rating gives `422`.
+4. **UI.** The chat page shows "Helpful" and "Not helpful" under each answer and
+   marks the saved one. The new answer reads its id from `X-Request-ID`.
+5. **No content is sent anywhere.** The rating stays in the user's own database.
+
+**Why.** The final-product plan (F7 item 2) asks for thumbs up/down tied to the
+request id. The id is already in every log line and error body, so a rating can
+be matched to the logs of the call that made the answer.
+
+**Alternatives.** A separate `feedback` table (more code, new row security
+policy, and a second place to delete on chat delete). Rate by message id (not
+tied to the logs). Free-text comments (more privacy risk, not asked for).
+
+**How it is checked.** `test_thumbs_rating_is_tied_to_the_request_and_its_owner`
+in `tests/test_api.py`: rating saved and replaced, shown on the chat page, other
+user gets 404, bad input gets 422, no CSRF token gets 403.
