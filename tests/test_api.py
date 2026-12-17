@@ -761,6 +761,7 @@ def test_web_pages_use_saved_passages_and_escape_stored_content(settings, engine
             [],
             version_ids=(version.id,),
             new=False,
+            request_id=uuid4().hex,
         )
         saved = browser.get(f"/chat?chat_id={chat_id}")
         assert (
@@ -769,6 +770,35 @@ def test_web_pages_use_saved_passages_and_escape_stored_content(settings, engine
         )
         assert f"Page {page}</a>" in saved.text
         assert other.get(f"/chat?chat_id={chat_id}").status_code == 404
+
+
+def test_thumbs_rating_is_tied_to_the_request_and_its_owner(settings, engine):
+    with client(settings, engine) as alice, client(settings, engine) as bob:
+        alice_token, bob_token = sign_in(alice), sign_in(bob)
+        owner = UUID(alice.get("/auth/me").json()["user_id"])
+        version = alice.app.state.library.ingest(owner, PDF, "report.pdf")
+        response = alice.post(
+            "/ask", headers=alice_token, json={"question": QUESTION, "version_ids": [str(version.id)]},
+        )
+        asked_by = response.headers["X-Request-ID"]
+        chat = question_events(response)[-1][1]["chat_id"]
+
+        def rate(browser, token, request_id, rating):
+            return browser.post("/feedback", headers=token, json={"request_id": request_id, "rating": rating})
+
+        def saved_rating():
+            return alice.get(f"/chats/{chat}/messages").json()[-1]["rating"]
+
+        assert saved_rating() is None
+        assert rate(alice, alice_token, asked_by, "up").status_code == 204 and saved_rating() == "up"
+        assert rate(alice, alice_token, asked_by, "down").status_code == 204 and saved_rating() == "down"
+        assert f'data-request-id="{asked_by}"' in alice.get(f"/chat?chat_id={chat}").text
+        assert rate(bob, bob_token, asked_by, "up").status_code == 404
+        assert rate(alice, alice_token, uuid4().hex, "up").status_code == 404
+        for bad in ({"request_id": asked_by, "rating": "meh"}, {"request_id": "not-an-id", "rating": "up"}, {}):
+            assert alice.post("/feedback", headers=alice_token, json=bad).status_code == 422
+        assert alice.post("/feedback", json={"request_id": asked_by, "rating": "up"}).status_code == 403
+        assert saved_rating() == "down"
 
 
 def test_configured_reranker_floor_applies_to_an_existing_index(

@@ -136,10 +136,15 @@ messages = Table(
     Column("role", String(9), nullable=False),
     Column("content", Text, nullable=False),
     Column("citations", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    # Set on answers only. The user's thumbs rating belongs to the request that made the answer.
+    Column("request_id", String(32)),
+    Column("rating", String(4)),
     timestamp(),
     scoped_fk("chat_id", "chats", cascade=True),
     CheckConstraint("role IN ('user', 'assistant')", name="role"),
+    CheckConstraint("rating IN ('up', 'down')", name="rating"),
     Index("ix_messages_owner_chat", "user_id", "chat_id", "id"),
+    Index("uq_messages_owner_request", "user_id", "request_id", unique=True, postgresql_where=text("request_id IS NOT NULL")),
 )
 jobs = Table(
     "jobs", metadata, owner(),

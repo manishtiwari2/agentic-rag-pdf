@@ -127,6 +127,10 @@ progress { width: 100%; accent-color: var(--green); }
 .citations { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .75rem; }
 .citations a { border: 1px solid #bccfb7; border-radius: .65rem; background: #e9f3e4; padding: .25rem .55rem; font-size: .86rem; font-weight: 620; text-decoration: none; }
 .citations a:hover { background: #dcebd2; }
+.feedback { display: flex; gap: .4rem; margin-top: .6rem; }
+.feedback button { border: 1px solid #bccfb7; border-radius: .65rem; background: transparent; padding: .2rem .55rem; font-size: .82rem; cursor: pointer; }
+.feedback button:hover { background: #e9f3e4; }
+.feedback button[aria-pressed="true"] { background: #dcebd2; font-weight: 620; }
 .conflict { color: #623b06; background: #fff0cc; border-left: .25rem solid #c77c1c; padding: .55rem .65rem; border-radius: .2rem; margin-bottom: .6rem; font-size: .92rem; }
 .composer { border-top: 1px solid var(--border); padding: 1rem 1.15rem; margin-top: auto; }
 .composer textarea { resize: vertical; }

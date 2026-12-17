@@ -43,6 +43,12 @@
           {% endfor %}{% endfor %}
         </div>
         {% endif %}
+        {% if message.request_id %}
+        <div class="feedback" role="group" aria-label="Rate this answer" data-request-id="{{ message.request_id }}">
+          <button type="button" data-rating="up" aria-pressed="{{ 'true' if message.rating == 'up' else 'false' }}">Helpful</button>
+          <button type="button" data-rating="down" aria-pressed="{{ 'true' if message.rating == 'down' else 'false' }}">Not helpful</button>
+        </div>
+        {% endif %}
       </article>
       {% else %}<div class="empty chat-empty" id="empty-chat"><h2>Start a conversation</h2><p>Select source versions and ask a question.</p></div>{% endfor %}
     </div>
