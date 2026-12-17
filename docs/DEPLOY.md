@@ -24,6 +24,7 @@ and `--profile` flags into the later `docker compose` commands.
    | Configuration | Start command |
    | --- | --- |
    | CPU with offline stand-ins | `docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d --build --wait --wait-timeout 900` |
+   | 16 GB laptop CPU with the real model (DD-106) | `docker compose -f docker-compose.yml -f docker-compose.laptop.yml up -d --build --wait --wait-timeout 1800` |
    | NVIDIA GPU with Ollama | `docker compose up -d --build --wait --wait-timeout 900` |
    | NVIDIA GPU with vLLM | `docker compose -f docker-compose.yml -f docker-compose.vllm.yml --profile vllm up -d --build --wait --wait-timeout 900` |
 
