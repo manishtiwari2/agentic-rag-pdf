@@ -317,6 +317,15 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
     def chat_messages(request: Request, chat_id: UUID, before: int | None = None, current: Identity = Depends(identity)):
         return request.app.state.history.read(current.user_id, chat_id, before)
 
+    @app.post("/feedback", status_code=204)
+    async def feedback(request: Request, current: Identity = Depends(verified)):
+        body = await _json(request, 1024)
+        asked_by, rating = body.get("request_id"), body.get("rating")
+        if not isinstance(asked_by, str) or not re.fullmatch(r"[0-9a-f]{32}", asked_by) or rating not in ("up", "down"):
+            raise ApiError(422, "invalid_feedback", "Send the request_id of an answer and a rating of up or down.")
+        await run_in_threadpool(request.app.state.history.rate, current.user_id, asked_by, rating)
+        return Response(status_code=204)
+
     @app.post("/ask")
     async def ask(request: Request, current: Identity = Depends(verified)):
         started = request.state.started
@@ -336,6 +345,7 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
         except ValueError as exc:
             raise ApiError(422, "invalid_request", "The document version or chat identifier is invalid.") from exc
 
+        asked_by = request_id.get()
         day, ttl = today()
         await take(state.redis, ("ask-ip", _client_ip(request), 30, 60), ("ask-user", str(owner), 12, 60),
                    ("questions-per-day", f"{owner}:{day}", settings.daily_questions, ttl))
@@ -357,7 +367,7 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
                              and result.metadata.get("verification_status") == STATUS_PASSED)
             await run_in_threadpool(
                 state.history.save, owner, chat_id, question, payload["answer"], payload["citations"],
-                version_ids=version_ids, new=requested_chat is None,
+                version_ids=version_ids, new=requested_chat is None, request_id=asked_by,
             )
             if cacheable:
                 await write_answer(state.redis, key, payload)
