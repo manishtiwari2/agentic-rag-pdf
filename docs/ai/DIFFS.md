@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-17 | #97 | 86d1c1d | Colab demo notebook with a `cloudflared` https link for sir's test slots (DD-111) | Manish |
 | 2026-12-17 | #95 | b3f069d | 120 final questions written by Claude (DD-110), funder deck draft; tag `v1.0-final` on this commit | Manish |
 | 2026-12-17 | #93 | e7539c4 | `DEPENDENCIES.md` refreshed from `pyproject.toml` (extras, groups, htmx licence, images) | Manish |
 | 2026-12-17 | #92 | e5b60d3 | `tests/test_no_network.py`: offline dense and agentic runs with outside sockets and DNS blocked | Manish |
