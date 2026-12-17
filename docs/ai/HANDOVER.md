@@ -11,5 +11,6 @@
 - Merged: PR #88 (the cap, `de878fa`) and PR #89 (log rows, `6128ec5`). PR #86 has no row in `DIFFS.md` yet.
 - Untracked, never stage: `HANDOFF.md`, `source/`, `docs/FINAL_CHECKS_SELF.md`, `docs/PROJECT_SUMMARY.md`. Ask before any push, PR or merge.
 - F6 still open: Manish writes about 120 questions into `benchmark-final/questions.json`. Check with `validate-benchmark --final`.
-- Next: F7 item 5 (refresh `DEPENDENCIES.md`, smallest), then item 2 (thumbs up/down tied to request id), item 3 (network-blocked test). Then F8.
+- F7 item 5 done (2026-12-17, not committed yet): `docs/ai/DEPENDENCIES.md` rewritten from `pyproject.toml` (extras, groups, htmx, images). Docs only, no code.
+- Next: F7 item 2 (thumbs up/down tied to request id), item 3 (network-blocked test). Then F8.
 - Docker Desktop must run for the full suite (about 5 to 12 min). Commands: `python -m pytest -o addopts= -q 2>&1 | tail -8`, `python -m pytest -o addopts= -q tests/test_call_cap.py`.
