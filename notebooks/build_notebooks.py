@@ -765,7 +765,7 @@ def sh(*command, **env):
 '''
 
 KAGGLE_SETUP = '''
-import os, pathlib, subprocess, sys, time, urllib.request
+import json, os, pathlib, subprocess, sys, time, urllib.request
 
 REF = "{ref}"   # the pinned tag this run measures (DD-034)
 REPO_URL = "{repo}"
@@ -787,8 +787,9 @@ OLLAMA = '''
 OLLAMA_VERSION = "{ollama}"   # the version docker-compose.yml pins
 subprocess.run("curl -fsSL https://ollama.com/install.sh | sh", shell=True, check=True,
                env=dict(os.environ, OLLAMA_VERSION=OLLAMA_VERSION))
+# Keep the model loaded: a cold load takes longer than the app waits for a first reply.
 server = subprocess.Popen(["ollama", "serve"], stdout=open("{log}", "w"),
-                          stderr=subprocess.STDOUT)
+                          stderr=subprocess.STDOUT, env=dict(os.environ, OLLAMA_KEEP_ALIVE="-1"))
 for _ in range(60):
     try:
         urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=2).close()
@@ -801,6 +802,9 @@ else:
 from src.api.settings import Settings
 MODEL = Settings.llm_model    # the same model the app serves
 sh("ollama", "pull", MODEL)
+urllib.request.urlopen(urllib.request.Request(  # load it onto the GPU now, not on the first question
+    "http://127.0.0.1:11434/api/generate", data=json.dumps({{"model": MODEL}}).encode()), timeout=600).close()
+sh("ollama", "ps")
 '''
 
 KAGGLE_OLLAMA = OLLAMA + '''LLM = ["--llm-url", "http://127.0.0.1:11434/v1", "--llm-model", MODEL, "--figures", "8"]
@@ -866,8 +870,6 @@ end is what to paste back. `llm_parse_failure_rate` above about 0.2 means the ag
 rules (DD-055), and the run would not measure what it claims to.
 """),
         _code('''
-import json
-
 SMOKE = pathlib.Path("/kaggle/working/smoke")
 sh(sys.executable, "-m", "src.cli", "run-benchmark", *COMMON, "--system", "agentic",
    "--split", "dev", "--limit", "3", "--out", SMOKE)
@@ -931,7 +933,7 @@ print("Wrote", shutil.make_archive("/kaggle/working/final-2026", "zip", root_dir
 
 
 COLAB_DEMO_SETUP = '''
-import os, pathlib, re, secrets, subprocess, sys, time, urllib.request
+import json, os, pathlib, re, secrets, subprocess, sys, time, urllib.request
 
 REF = "{ref}"   # the pinned release tag (DD-034)
 REPO_URL = "{repo}"
