@@ -4542,3 +4542,18 @@ user gets 404, bad input gets 422, no CSRF token gets 403.
 **How it is checked.** `validate-benchmark --final` passes. A script re-checked every answerable question: the gold answer, or an alternative, is in the text of its evidence page (91 of the 95 answerable ones match. Of the other 4, one matches once a line-break hyphen is removed ("cross-GPU"). Three are figure labels inside images: I looked at the rendered page for two, and only the writing agent looked at the third, CSF Fig. 6 on page 18). Each unanswerable question was searched for in the whole PDF text and not found. `tests/test_final_benchmark.py` now asserts the set passes.
 
 **Limits.** An AI wrote and checked the gold, so the rule "no model writes or checks gold" no longer holds for the questions. It still holds for scoring: no LLM judge. The human audit in README rule 6 is now the main safeguard. Manish should check at least 20% of the questions, and all `table` and `figure` ones that look odd, before the final run. Several questions may be easy for a model that has seen these well-known papers. Gold for table cells depends on the text order of the extraction.
+
+## DD-111. Colab demo with a cloudflared link for an early tester
+
+**Decision.** `notebooks/colab_demo.ipynb` (built by `build_notebooks.py`) runs the whole web app on a free Colab T4 so sir can test it before the evaluation. Colab has no Docker, so the notebook starts the services of `docker-compose.yml` by hand: PostgreSQL 16 and pgvector from the PostgreSQL apt repository, Redis, Tesseract, Ollama at the pinned version with `Settings.llm_model`, then the same commands as the `migrate`, `prefetch-models`, `api` and `worker` services. `cloudflared` gives a free https link with no account. Manish approved it on 2026-12-17. The notebook clones `KAGGLE_REF` (`v1.0-final`). The `sh` helper and the Ollama block are shared with the Kaggle notebook.
+1. The tunnel starts before the API, and its link goes into `CORS_ORIGINS`. The API refuses a write whose `Origin` it does not know, and the browser sends the tunnel link.
+2. `JOB_MEMORY_BYTES` is set to 1 TiB. The ingestion job limits address space (`RLIMIT_AS`), and CUDA reserves far more address space than it uses, so the 8 GiB limit would stop the embedder from loading on the GPU.
+3. Passwords are random for each session. The demo login is printed for Manish to share.
+
+**Why.** The laptop CPU was too slow to seed 10 PDFs. A T4 runs the model and the embedder on the GPU. The https link matters because the cookies are `Secure`.
+
+**Alternatives.** The laptop with a tunnel (too slow). ngrok (needs an account and a token). A paid cloud GPU (costs money). Docker inside Colab (not supported).
+
+**How it is checked.** `tests/test_notebooks.py`: no drift, valid notebook, every `src` import exists, every code cell has a note before it, it clones the release tag, it runs the compose commands, the link is an allowed origin before the API starts, the model comes from `Settings`, no typed password.
+
+**Limits.** Not yet run on Colab. `cloudflared` is the latest release, not a pinned version. The session stops after a few hours or when idle, the link changes on every start, and uploads are lost. No memory limit on ingestion jobs in the demo. Behind the tunnel, per-IP rate limits depend on uvicorn reading `X-Forwarded-For` from cloudflared; for one tester this does not matter.
