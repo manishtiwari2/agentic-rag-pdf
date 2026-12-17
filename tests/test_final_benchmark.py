@@ -86,9 +86,8 @@ class TestCommittedSet:
         )
         assert all((FINAL / "documents" / name).is_file() for name in mf.entries)
 
-    def test_until_the_gold_is_written_only_question_counts_fail(self):
+    def test_the_written_questions_pass_the_final_rules(self):
         result = validate_benchmark(
             FINAL / "questions.json", FINAL / "documents", FINAL / "documents_metadata.json", final=True
         )
-        assert result.failures
-        assert all(f.question_id == "questions" for f in result.failures)
+        assert result.ok, result.report()

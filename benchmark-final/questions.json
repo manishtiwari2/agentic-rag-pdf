@@ -1,1 +1,1787 @@
-[]
+[
+  {
+    "id": "q001",
+    "document": "graphrag.pdf",
+    "question": "In GraphRAG, what does the number of duplicates of a given relationship become in the knowledge graph?",
+    "answer": "edge weights",
+    "evidence_pages": [
+      5
+    ],
+    "question_type": "definition",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "the edge weight",
+      "weights of the edges"
+    ],
+    "notes": "Section 3.1.3, middle of page 5."
+  },
+  {
+    "id": "q002",
+    "document": "graphrag.pdf",
+    "question": "Which community detection algorithm does the GraphRAG pipeline use to partition the graph hierarchically?",
+    "answer": "Leiden",
+    "evidence_pages": [
+      5
+    ],
+    "question_type": "factual",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "Leiden community detection"
+    ],
+    "notes": "Section 3.1.4, bottom of page 5."
+  },
+  {
+    "id": "q003",
+    "document": "graphrag.pdf",
+    "question": "In Figure 1 of the GraphRAG paper, what step connects the Knowledge Graph to the Graph Communities?",
+    "answer": "community detection",
+    "evidence_pages": [
+      4
+    ],
+    "question_type": "figure",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "Community detection"
+    ],
+    "notes": "Figure 1 pipeline diagram, arrow label between Knowledge Graph and Graph Communities (page 4)."
+  },
+  {
+    "id": "q004",
+    "document": "graphrag.pdf",
+    "question": "In Figure 3 of the GraphRAG paper (entity references detected in HotPotQA), what is the largest chunk size shown in the legend?",
+    "answer": "2400",
+    "evidence_pages": [
+      18
+    ],
+    "question_type": "figure",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "2400 chunk size",
+      "2400 tokens"
+    ],
+    "notes": "Figure 3 legend lists 600, 1200 and 2400 chunk size (page 18)."
+  },
+  {
+    "id": "q005",
+    "document": "graphrag.pdf",
+    "question": "In Figure 4 of the GraphRAG paper, which dataset were the Leiden graph communities detected over?",
+    "answer": "MultiHop-RAG",
+    "evidence_pages": [
+      19
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "MultiHop-RAG dataset"
+    ],
+    "notes": "Figure 4 caption at top of page 19."
+  },
+  {
+    "id": "q006",
+    "document": "graphrag.pdf",
+    "question": "How long did graph indexing take for the Podcast dataset in the GraphRAG paper?",
+    "answer": "281 minutes",
+    "evidence_pages": [
+      9
+    ],
+    "question_type": "numerical",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Section 4.1.3 Configuration, top of page 9."
+  },
+  {
+    "id": "q007",
+    "document": "graphrag.pdf",
+    "question": "In the GraphRAG paper (From Local to Global), Table 3 reports the average number of extracted claims. What is the value for condition C0 on News Articles?",
+    "answer": "34.18",
+    "evidence_pages": [
+      11
+    ],
+    "question_type": "table",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Table 3 at top of page 11, row C0, News Articles column."
+  },
+  {
+    "id": "q008",
+    "document": "graphrag.pdf",
+    "question": "In the GraphRAG paper, Table 2 lists context units per condition. How many context units (community summaries) does C3 use for the Podcast Transcripts dataset?",
+    "answer": "1310",
+    "evidence_pages": [
+      10
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "1,310"
+    ],
+    "notes": "Table 2, Units row, Podcast Transcripts, C3 column (page 10)."
+  },
+  {
+    "id": "q009",
+    "document": "graphrag.pdf",
+    "question": "In the GraphRAG paper, Table 4 gives the average number of clusters. For Podcast Transcripts at distance threshold 0.5, what is the value for the vector RAG condition SS?",
+    "answer": "18.55",
+    "evidence_pages": [
+      12
+    ],
+    "question_type": "table",
+    "difficulty": "hard",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "Table 4 (page 12), Podcast Transcripts block, threshold 0.5 row, last column SS."
+  },
+  {
+    "id": "q010",
+    "document": "graphrag.pdf",
+    "question": "In the GraphRAG paper, how long did graph indexing take for the News articles dataset?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "hard",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "Only the Podcast indexing time (281 minutes) is reported."
+  },
+  {
+    "id": "q011",
+    "document": "graphrag.pdf",
+    "question": "In the GraphRAG paper, how many human annotators judged the answers for comprehensiveness and diversity?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "False premise: answers are judged by an LLM evaluator, not human annotators."
+  },
+  {
+    "id": "q012",
+    "document": "graphrag.pdf",
+    "question": "In the GraphRAG paper, what comprehensiveness win rate did GraphRAG achieve over vector RAG when GPT-3.5 was the LLM?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "False premise: the paper only uses GPT-4 / gpt-4-turbo; GPT-3.5 never appears."
+  },
+  {
+    "id": "q013",
+    "document": "m3-embedding.pdf",
+    "question": "In the M3-Embedding paper's MLDR results, which method gives the larger gain over the Dense method: Sparse or Multi-vec?",
+    "answer": "Sparse",
+    "evidence_pages": [
+      8
+    ],
+    "question_type": "comparison",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "M3 (Sparse)",
+      "Sparse (about 10 points)"
+    ],
+    "notes": "Section 4.3, first paragraph: Sparse about 10 points, Multi-vec 5.1+ points."
+  },
+  {
+    "id": "q014",
+    "document": "m3-embedding.pdf",
+    "question": "In the M3-Embedding paper, what does MCLS stand for?",
+    "answer": "Multi-CLS",
+    "evidence_pages": [
+      6
+    ],
+    "question_type": "definition",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [
+      "Multiple CLS",
+      "Multi CLS"
+    ],
+    "notes": "Section 3.4, last paragraph: 'MCLS (Multi-CLS)'."
+  },
+  {
+    "id": "q015",
+    "document": "m3-embedding.pdf",
+    "question": "In the M3-Embedding paper, why does the Sparse method perform badly compared with other methods on the cross-lingual MKQA benchmark?",
+    "answer": "very limited co-existed terms",
+    "evidence_pages": [
+      7
+    ],
+    "question_type": "explanation",
+    "difficulty": "hard",
+    "split": "eval",
+    "alternative_answers": [
+      "few shared terms between query and passage",
+      "limited co-existed terms between query and passage"
+    ],
+    "notes": "Section 4.2, last paragraph: query and passage are in different languages."
+  },
+  {
+    "id": "q016",
+    "document": "m3-embedding.pdf",
+    "question": "According to the caption of Figure 3 (Efficient Batching) in the M3-Embedding paper, which two techniques are enabled to save memory?",
+    "answer": "Gradient-checkpointing and cross-GPU broadcasting",
+    "evidence_pages": [
+      5
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "gradient checkpointing and cross-GPU broadcasting"
+    ],
+    "notes": "Caption of Figure 3, on the page with the batching diagram."
+  },
+  {
+    "id": "q017",
+    "document": "m3-embedding.pdf",
+    "question": "In Figure 1 of the M3-Embedding paper (Characters of M3-Embedding), what maximum length is shown for Doc-Level input?",
+    "answer": "8192",
+    "evidence_pages": [
+      1
+    ],
+    "question_type": "figure",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "8,192",
+      "â‰¤8192",
+      "8192 tokens"
+    ],
+    "notes": "Figure 1, 'Doc-Level (â‰¤8192)' label under Multi-Granularity."
+  },
+  {
+    "id": "q018",
+    "document": "m3-embedding.pdf",
+    "question": "In the M3-Embedding paper, what are the three kinds of versatility the model is built for?",
+    "answer": "Multi-Linguality, Multi-Functionality, and Multi-Granularity",
+    "evidence_pages": [
+      1
+    ],
+    "question_type": "summary",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "Multi-Linguality, Multi-Functionality, Multi-Granularity"
+    ],
+    "notes": "Abstract and title of the paper."
+  },
+  {
+    "id": "q019",
+    "document": "m3-embedding.pdf",
+    "question": "In the M3-Embedding paper, Table 1 (MIRACL dev set, nDCG@10), what is the average score of M3-Embedding when all three retrieval methods are combined (the 'All' row)?",
+    "answer": "71.5",
+    "evidence_pages": [
+      6
+    ],
+    "question_type": "table",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "Table 1, M3-Embedding 'All' row, Avg column."
+  },
+  {
+    "id": "q020",
+    "document": "m3-embedding.pdf",
+    "question": "In the M3-Embedding paper, Table 2 (MKQA cross-lingual retrieval, Recall@100), what is the average score of the baseline E5mistral-7b?",
+    "answer": "70.1",
+    "evidence_pages": [
+      7
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Table 2, last row (Avg), E5mistral-7b column."
+  },
+  {
+    "id": "q021",
+    "document": "m3-embedding.pdf",
+    "question": "In the M3-Embedding paper, Table 3 (MLDR test set, nDCG@10), what English (en) score is reported for jina-embeddings-v2-base-en?",
+    "answer": "37.0",
+    "evidence_pages": [
+      8
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Table 3, jina-embeddings-v2-base-en row; only the en column is filled."
+  },
+  {
+    "id": "q022",
+    "document": "m3-embedding.pdf",
+    "question": "In the M3-Embedding paper, Table 5 (self-knowledge distillation ablation on MIRACL dev, nDCG@10), what is the Sparse score of M3 trained without self-knowledge distillation (M3-w.o.skd)?",
+    "answer": "36.7",
+    "evidence_pages": [
+      9
+    ],
+    "question_type": "table",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Table 5, M3-w.o.skd block, Sparse row."
+  },
+  {
+    "id": "q023",
+    "document": "m3-embedding.pdf",
+    "question": "In the M3-Embedding paper, Table 9 lists total batch size by sequence length range. What is the unsupervised-stage batch size for the 7000-8192 length range?",
+    "answer": "9,984",
+    "evidence_pages": [
+      15
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "9984"
+    ],
+    "notes": "Table 9, last row (7000-8192), Unsupervised column."
+  },
+  {
+    "id": "q024",
+    "document": "m3-embedding.pdf",
+    "question": "How many parameters does the M3-Embedding model have?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "The paper never states a parameter count for M3-Embedding."
+  },
+  {
+    "id": "q025",
+    "document": "m3-embedding.pdf",
+    "question": "What nDCG@10 does M3-Embedding score on the MTEB English benchmark?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "MTEB never appears in the paper; false premise."
+  },
+  {
+    "id": "q026",
+    "document": "mistral-7b.pdf",
+    "question": "In the Mistral 7B paper's independent human evaluation on llmboxing.com, how many times were Mistral 7B outputs preferred over Llama 2 13B?",
+    "answer": "5020",
+    "evidence_pages": [
+      4
+    ],
+    "question_type": "comparison",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "5020 times"
+    ],
+    "notes": "Last paragraph of Section 4 on page 4."
+  },
+  {
+    "id": "q027",
+    "document": "mistral-7b.pdf",
+    "question": "In the Mistral 7B paper, by what factor does the rolling buffer cache cut cache memory on a 32k-token sequence?",
+    "answer": "8x",
+    "evidence_pages": [
+      2
+    ],
+    "question_type": "factual",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [
+      "8 times",
+      "eight times"
+    ],
+    "notes": "Rolling Buffer Cache paragraph on page 2."
+  },
+  {
+    "id": "q028",
+    "document": "mistral-7b.pdf",
+    "question": "According to the Figure 1 caption in the Mistral 7B paper (sliding window attention), how far can information move forward after k attention layers?",
+    "answer": "k Ã— W tokens",
+    "evidence_pages": [
+      2
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "up to k Ã— W tokens",
+      "k x W tokens"
+    ],
+    "notes": "Figure 1 caption on page 2."
+  },
+  {
+    "id": "q029",
+    "document": "mistral-7b.pdf",
+    "question": "In Figure 2 of the Mistral 7B paper (rolling buffer cache), in which cache position are the keys and values for position i stored?",
+    "answer": "i mod W",
+    "evidence_pages": [
+      3
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "position i mod W"
+    ],
+    "notes": "Figure 2 caption on page 3."
+  },
+  {
+    "id": "q030",
+    "document": "mistral-7b.pdf",
+    "question": "In Figure 3 of the Mistral 7B paper (pre-fill and chunking), which words make up the third chunk?",
+    "answer": "the dog go to",
+    "evidence_pages": [
+      3
+    ],
+    "question_type": "figure",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "\"the dog go to\""
+    ],
+    "notes": "Figure 3 caption on page 3."
+  },
+  {
+    "id": "q031",
+    "document": "mistral-7b.pdf",
+    "question": "In the Mistral 7B paper, what precision did the self-reflection content moderation prompt reach on the curated dataset?",
+    "answer": "99.4%",
+    "evidence_pages": [
+      6
+    ],
+    "question_type": "numerical",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [
+      "99.4"
+    ],
+    "notes": "Section 5.2, page 6, just after Table 5."
+  },
+  {
+    "id": "q032",
+    "document": "mistral-7b.pdf",
+    "question": "In the Mistral 7B paper's Table 2 (comparison with Llama), what GSM8K score does Mistral 7B get?",
+    "answer": "52.2%",
+    "evidence_pages": [
+      4
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "52.2"
+    ],
+    "notes": "Table 2 on page 4, Mistral 7B row, GSM8K column."
+  },
+  {
+    "id": "q033",
+    "document": "mistral-7b.pdf",
+    "question": "In the Mistral 7B paper's Table 3 (comparison of chat models), what Chatbot Arena ELO rating does Mistral 7B Instruct have?",
+    "answer": "1031",
+    "evidence_pages": [
+      4
+    ],
+    "question_type": "table",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Table 3 on page 4, Mistral 7B Instruct row."
+  },
+  {
+    "id": "q034",
+    "document": "mistral-7b.pdf",
+    "question": "In the Mistral 7B paper's Table 4 (system prompts), what mean MT Bench score does Mistral 7B - Instruct get with the Mistral system prompt?",
+    "answer": "6.58",
+    "evidence_pages": [
+      5
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "6.58 Â± 0.05"
+    ],
+    "notes": "Table 4 on page 5, Mistral system prompt row."
+  },
+  {
+    "id": "q035",
+    "document": "mistral-7b.pdf",
+    "question": "In the Mistral 7B paper, what value does Table 1 (model architecture) give for hidden_dim?",
+    "answer": "14336",
+    "evidence_pages": [
+      2
+    ],
+    "question_type": "table",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "Table 1 on page 2, hidden_dim row."
+  },
+  {
+    "id": "q036",
+    "document": "mistral-7b.pdf",
+    "question": "How many tokens was Mistral 7B pretrained on, according to the Mistral 7B paper?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Paper never reports the amount of pretraining data."
+  },
+  {
+    "id": "q037",
+    "document": "mistral-7b.pdf",
+    "question": "In the Mistral 7B paper, what MT Bench score does Mistral 7B - Instruct get with the Vicuna system prompt?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "hard",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "False premise: Table 4 only covers no, Llama 2 and Mistral system prompts."
+  },
+  {
+    "id": "q038",
+    "document": "nist-ai-rmf.pdf",
+    "question": "In the NIST AI RMF 1.0, which of transparency, explainability and interpretability answers the question of 'why' a decision was made by the system?",
+    "answer": "Interpretability",
+    "evidence_pages": [
+      22
+    ],
+    "question_type": "comparison",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "interpretability"
+    ],
+    "notes": "Top of the page after Section 3.5, final paragraph."
+  },
+  {
+    "id": "q039",
+    "document": "nist-ai-rmf.pdf",
+    "question": "In the NIST AI RMF 1.0, how is residual risk defined?",
+    "answer": "risk remaining after risk treatment",
+    "evidence_pages": [
+      13
+    ],
+    "question_type": "definition",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "risk remaining after risk treatment (Source: ISO GUIDE 73)"
+    ],
+    "notes": "Section 1.2.3 Risk Prioritization, third paragraph."
+  },
+  {
+    "id": "q040",
+    "document": "nist-ai-rmf.pdf",
+    "question": "In Fig. 2 of the NIST AI RMF 1.0 (lifecycle and key dimensions of an AI system), which lifecycle stage is shown for the Task and Output dimension?",
+    "answer": "Deploy and Use",
+    "evidence_pages": [
+      15
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "Deploy & Use"
+    ],
+    "notes": "Fig. 2 wheel at top of page; the stage label is inside the image."
+  },
+  {
+    "id": "q041",
+    "document": "nist-ai-rmf.pdf",
+    "question": "In Fig. 4 of the NIST AI RMF 1.0 (characteristics of trustworthy AI systems), which characteristic is shown as the base for the others?",
+    "answer": "Valid & Reliable",
+    "evidence_pages": [
+      17
+    ],
+    "question_type": "figure",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "Valid and Reliable"
+    ],
+    "notes": "Fig. 4 caption on the AI Risks and Trustworthiness page."
+  },
+  {
+    "id": "q042",
+    "document": "nist-ai-rmf.pdf",
+    "question": "In Fig. 5 of the NIST AI RMF 1.0 (the four Core functions), which function sits at the center of the diagram?",
+    "answer": "Govern",
+    "evidence_pages": [
+      25
+    ],
+    "question_type": "figure",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [
+      "GOVERN"
+    ],
+    "notes": "Fig. 5 on the AI RMF Core page; caption says Governance is cross-cutting."
+  },
+  {
+    "id": "q043",
+    "document": "nist-ai-rmf.pdf",
+    "question": "How many major categories of AI bias does the NIST AI RMF 1.0 say NIST has identified?",
+    "answer": "three",
+    "evidence_pages": [
+      23
+    ],
+    "question_type": "numerical",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "3"
+    ],
+    "notes": "Section 3.7, first paragraph: systemic, computational and statistical, human-cognitive."
+  },
+  {
+    "id": "q044",
+    "document": "nist-ai-rmf.pdf",
+    "question": "In Table 1 of the NIST AI RMF 1.0 (GOVERN function), which subcategory covers decommissioning and phasing out AI systems safely?",
+    "answer": "GOVERN 1.7",
+    "evidence_pages": [
+      28
+    ],
+    "question_type": "table",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Table 1 (Continued), GOVERN 1 row, last subcategory on the page."
+  },
+  {
+    "id": "q045",
+    "document": "nist-ai-rmf.pdf",
+    "question": "In Table 3 of the NIST AI RMF 1.0 (MEASURE function), which subcategory covers environmental impact and sustainability of AI model training?",
+    "answer": "MEASURE 2.12",
+    "evidence_pages": [
+      35
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "Table 3 (Continued), MEASURE 2 row, near the bottom of the page."
+  },
+  {
+    "id": "q046",
+    "document": "nist-ai-rmf.pdf",
+    "question": "In Table 4 of the NIST AI RMF 1.0 (MANAGE function), which subcategory covers mechanisms to supersede, disengage, or deactivate AI systems that perform inconsistently with intended use?",
+    "answer": "MANAGE 2.4",
+    "evidence_pages": [
+      37
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Table 4, MANAGE 2 row, fourth subcategory."
+  },
+  {
+    "id": "q047",
+    "document": "nist-ai-rmf.pdf",
+    "question": "How many organizations responded to NIST's Request for Information while the NIST AI RMF 1.0 was developed?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Not in the PDF: the RFI is mentioned but no response count is given."
+  },
+  {
+    "id": "q048",
+    "document": "nist-ai-rmf.pdf",
+    "question": "What financial penalty does the NIST AI RMF 1.0 set for organizations that fail to follow it?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Not in the PDF: the framework is voluntary and names no penalties."
+  },
+  {
+    "id": "q049",
+    "document": "nist-ai-rmf.pdf",
+    "question": "What is the text of subcategory MAP 6.1 in Table 2 of the NIST AI RMF 1.0?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "False premise: the MAP function has only categories MAP 1 to MAP 5; there is no MAP 6."
+  },
+  {
+    "id": "q050",
+    "document": "nist-csf-2.pdf",
+    "question": "In NIST CSF 2.0, why is GOVERN placed in the center of the Functions wheel?",
+    "answer": "it informs how an organization will implement the other five Functions",
+    "evidence_pages": [
+      9
+    ],
+    "question_type": "explanation",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "it informs how the other five Functions are implemented"
+    ],
+    "notes": "Text just below the GOVERN to RECOVER bullets, before Fig. 2 caption, in Section 2."
+  },
+  {
+    "id": "q051",
+    "document": "nist-csf-2.pdf",
+    "question": "In NIST CSF 2.0, which NIST publication provides in-depth information on cybersecurity supply chain risk management (C-SCRM)?",
+    "answer": "SP 800-161r1",
+    "evidence_pages": [
+      19
+    ],
+    "question_type": "factual",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "SP 800-161r1 (Revision 1)",
+      "800-161r1"
+    ],
+    "notes": "Section 5.2, supply chain risks bullet, top of the page."
+  },
+  {
+    "id": "q052",
+    "document": "nist-csf-2.pdf",
+    "question": "In Fig. 3 of NIST CSF 2.0 (steps for creating and using a CSF Organizational Profile), what is step 4?",
+    "answer": "Analyze gaps and create an action plan",
+    "evidence_pages": [
+      11
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "Analyze gaps and create an action plan"
+    ],
+    "notes": "Fig. 3 on the Profiles page, numbered list 1 to 5; label is inside the image."
+  },
+  {
+    "id": "q053",
+    "document": "nist-csf-2.pdf",
+    "question": "In Fig. 6 of NIST CSF 2.0 (cybersecurity and privacy risk relationship), what label is shown in the overlap of the two circles?",
+    "answer": "cybersecurity-related privacy events",
+    "evidence_pages": [
+      18
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "cyber security-related privacy events",
+      "cybersecurity related privacy events"
+    ],
+    "notes": "Fig. 6 at top of the page; the overlap label is inside the image."
+  },
+  {
+    "id": "q054",
+    "document": "nist-csf-2.pdf",
+    "question": "How many Functions does the NIST CSF 2.0 Core have, according to the glossary?",
+    "answer": "six",
+    "evidence_pages": [
+      31
+    ],
+    "question_type": "numerical",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [
+      "6"
+    ],
+    "notes": "Appendix C glossary, entry CSF Function: 'There are six CSF Functions'."
+  },
+  {
+    "id": "q055",
+    "document": "nist-csf-2.pdf",
+    "question": "What three components does Section 1 of NIST CSF 2.0 say the framework includes?",
+    "answer": "CSF Core, Organizational Profiles, and Tiers",
+    "evidence_pages": [
+      6
+    ],
+    "question_type": "summary",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "Core, Profiles, and Tiers",
+      "CSF Core, CSF Organizational Profiles, CSF Tiers"
+    ],
+    "notes": "Section 1, first bulleted list: CSF Core, CSF Organizational Profiles, CSF Tiers."
+  },
+  {
+    "id": "q056",
+    "document": "nist-csf-2.pdf",
+    "question": "In NIST CSF 2.0 Table 2 (Notional Illustration of the CSF Tiers), which Tier says risk management practices are formally approved and expressed as policy?",
+    "answer": "Tier 3",
+    "evidence_pages": [
+      29
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "Repeatable",
+      "Tier 3: Repeatable"
+    ],
+    "notes": "Table 2, Tier 3 row, Cybersecurity Risk Governance column."
+  },
+  {
+    "id": "q057",
+    "document": "nist-csf-2.pdf",
+    "question": "In NIST CSF 2.0 Table 2 (Notional Illustration of the CSF Tiers), which Tier says the organization may not have processes that enable cybersecurity information to be shared within the organization?",
+    "answer": "Tier 1",
+    "evidence_pages": [
+      29
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "Partial",
+      "Tier 1: Partial"
+    ],
+    "notes": "Table 2, Tier 1 row, Cybersecurity Risk Management column."
+  },
+  {
+    "id": "q058",
+    "document": "nist-csf-2.pdf",
+    "question": "In NIST CSF 2.0 Table 2, what kind of information does an organization at Tier 4 (Adaptive) use to act on the cybersecurity risks of its suppliers?",
+    "answer": "real-time or near real-time information",
+    "evidence_pages": [
+      30
+    ],
+    "question_type": "table",
+    "difficulty": "hard",
+    "split": "dev",
+    "alternative_answers": [
+      "real-time or near real-time"
+    ],
+    "notes": "Table 2 continued, Tier 4 row, Cybersecurity Risk Management column."
+  },
+  {
+    "id": "q059",
+    "document": "nist-csf-2.pdf",
+    "question": "In NIST CSF 2.0, what is the Category identifier for Technology Infrastructure Resilience in Table 1 (CSF 2.0 Core Function and Category names and identifiers)?",
+    "answer": "PR.IR",
+    "evidence_pages": [
+      20
+    ],
+    "question_type": "table",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Table 1 on the Appendix A page, Protect (PR) rows."
+  },
+  {
+    "id": "q060",
+    "document": "nist-csf-2.pdf",
+    "question": "In NIST CSF 2.0, what Category identifiers belong to the Tier 5 (Optimized) level of the CSF Tiers?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "False premise: CSF 2.0 has only four Tiers (Partial, Risk Informed, Repeatable, Adaptive); no Tier 5 or Optimized exists."
+  },
+  {
+    "id": "q061",
+    "document": "nist-csf-2.pdf",
+    "question": "Within how many hours does NIST CSF 2.0 require an organization to report a detected incident to regulators?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Not in the PDF: no reporting deadline in hours or days is given."
+  },
+  {
+    "id": "q062",
+    "document": "qlora.pdf",
+    "question": "In the QLoRA paper, which NVIDIA feature do Paged Optimizers rely on?",
+    "answer": "NVIDIA unified memory",
+    "evidence_pages": [
+      5
+    ],
+    "question_type": "definition",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [
+      "unified memory"
+    ],
+    "notes": "Paged Optimizers paragraph on page 5."
+  },
+  {
+    "id": "q063",
+    "document": "qlora.pdf",
+    "question": "In the QLoRA paper's Elo rating procedure, what K value is used?",
+    "answer": "K = 32",
+    "evidence_pages": [
+      9
+    ],
+    "question_type": "factual",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [
+      "32"
+    ],
+    "notes": "Elo Rating paragraph on page 9."
+  },
+  {
+    "id": "q064",
+    "document": "qlora.pdf",
+    "question": "According to the Figure 1 caption in the QLoRA paper, what does QLoRA use to handle memory spikes?",
+    "answer": "paged optimizers",
+    "evidence_pages": [
+      3
+    ],
+    "question_type": "figure",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "Paged Optimizers"
+    ],
+    "notes": "Figure 1 caption on page 3."
+  },
+  {
+    "id": "q065",
+    "document": "qlora.pdf",
+    "question": "In Figure 3 of the QLoRA paper (mean zero-shot accuracy with 4-bit data types), what is plotted on the x-axis?",
+    "answer": "Total model bits",
+    "evidence_pages": [
+      6
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "Figure 3 x-axis label on page 6."
+  },
+  {
+    "id": "q066",
+    "document": "qlora.pdf",
+    "question": "In the QLoRA paper, which finetuning dataset does well on MMLU but performs worst on the Vicuna benchmark?",
+    "answer": "FLAN v2",
+    "evidence_pages": [
+      10
+    ],
+    "question_type": "multi_hop",
+    "difficulty": "hard",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Discussion after Table 6 on page 10."
+  },
+  {
+    "id": "q067",
+    "document": "qlora.pdf",
+    "question": "In the QLoRA paper, by how many bits per parameter does Double Quantization reduce memory for a blocksize of 64?",
+    "answer": "0.373 bits",
+    "evidence_pages": [
+      5
+    ],
+    "question_type": "numerical",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "0.373"
+    ],
+    "notes": "Double Quantization paragraph on page 5."
+  },
+  {
+    "id": "q068",
+    "document": "qlora.pdf",
+    "question": "In the QLoRA paper's Table 2, what is the mean Pile Common Crawl perplexity for NFloat4 + DQ?",
+    "answer": "27.41",
+    "evidence_pages": [
+      7
+    ],
+    "question_type": "table",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "Table 2 on page 7, NFloat4 + DQ row."
+  },
+  {
+    "id": "q069",
+    "document": "qlora.pdf",
+    "question": "In the QLoRA paper's Table 4 (mean 5-shot MMLU for LLaMA 7-65B), what is the overall mean accuracy for NFloat4 + DQ?",
+    "answer": "53.1",
+    "evidence_pages": [
+      8
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "53.1%"
+    ],
+    "notes": "Table 4 on page 8, NFloat4 + DQ row, Mean column."
+  },
+  {
+    "id": "q070",
+    "document": "qlora.pdf",
+    "question": "In the QLoRA paper's Table 7 (Elo ratings), what Elo does GPT-4 get on the Vicuna benchmark with human raters as judge?",
+    "answer": "1176",
+    "evidence_pages": [
+      11
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Table 7 on page 11, GPT-4 row, first Elo column."
+  },
+  {
+    "id": "q071",
+    "document": "qlora.pdf",
+    "question": "How much carbon (CO2) was emitted while training the Guanaco models in the QLoRA paper?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "Paper does not report carbon emissions."
+  },
+  {
+    "id": "q072",
+    "document": "qlora.pdf",
+    "question": "In the QLoRA paper's Table 1, what Elo rating does Guanaco 3B get?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "False premise: Guanaco sizes are 7B, 13B, 33B and 65B only."
+  },
+  {
+    "id": "q073",
+    "document": "qlora.pdf",
+    "question": "In the QLoRA paper's Table 5, what MMLU score does LLaMA 2 70B reach after QLoRA finetuning on Alpaca?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "hard",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "False premise: paper uses LLaMA 1 models only, no LLaMA 2."
+  },
+  {
+    "id": "q074",
+    "document": "raptor.pdf",
+    "question": "In the RAPTOR paper, which querying approach performs better on 20 QASPER stories, tree traversal or collapsed tree?",
+    "answer": "collapsed tree",
+    "evidence_pages": [
+      5
+    ],
+    "question_type": "comparison",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [
+      "the collapsed tree approach",
+      "Collapsed tree"
+    ],
+    "notes": "Page 5, text after the collapsed tree steps: 'The collapsed tree approach consistently performs better.'"
+  },
+  {
+    "id": "q075",
+    "document": "raptor.pdf",
+    "question": "Which SBERT model does the RAPTOR paper use to embed text chunks?",
+    "answer": "multi-qa-mpnet-base-cos-v1",
+    "evidence_pages": [
+      3
+    ],
+    "question_type": "factual",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Methods, Overview of RAPTOR paragraph, page 3."
+  },
+  {
+    "id": "q076",
+    "document": "raptor.pdf",
+    "question": "In Figure 3 of the RAPTOR paper (comparison of querying methods), which collapsed tree context length produces the best results?",
+    "answer": "2000 tokens",
+    "evidence_pages": [
+      6
+    ],
+    "question_type": "figure",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "2000"
+    ],
+    "notes": "Figure 3 caption on page 6."
+  },
+  {
+    "id": "q077",
+    "document": "raptor.pdf",
+    "question": "In Figure 7 of the RAPTOR paper, which three retrievers are compared in the histogram of nodes retrieved from different layers?",
+    "answer": "SBERT, BM25, and DPR",
+    "evidence_pages": [
+      22
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "SBERT, BM25 and DPR",
+      "SBERT, BM25, DPR"
+    ],
+    "notes": "Figure 7 caption at top of page 22."
+  },
+  {
+    "id": "q078",
+    "document": "raptor.pdf",
+    "question": "In the RAPTOR clustering ablation, the average cluster size is about 6.7 nodes. What window size was chosen for the recency-based balanced tree?",
+    "answer": "7 nodes",
+    "evidence_pages": [
+      16
+    ],
+    "question_type": "multi_hop",
+    "difficulty": "hard",
+    "split": "dev",
+    "alternative_answers": [
+      "window size of 7 nodes",
+      "7"
+    ],
+    "notes": "Appendix B.1 Methodology, page 16."
+  },
+  {
+    "id": "q079",
+    "document": "raptor.pdf",
+    "question": "In the RAPTOR paper, what share of summaries contained minor hallucinations in the annotation study?",
+    "answer": "about 4%",
+    "evidence_pages": [
+      4
+    ],
+    "question_type": "numerical",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "4%"
+    ],
+    "notes": "Model-Based Summarization paragraph on page 4."
+  },
+  {
+    "id": "q080",
+    "document": "raptor.pdf",
+    "question": "In the RAPTOR paper, Table 1 (NarrativeQA with and without RAPTOR), what is the BLEU-4 score of BM25 without RAPTOR?",
+    "answer": "4.65%",
+    "evidence_pages": [
+      7
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "4.65"
+    ],
+    "notes": "Table 1, row 'BM25 without RAPTOR', BLEU-4 column (page 7)."
+  },
+  {
+    "id": "q081",
+    "document": "raptor.pdf",
+    "question": "In the RAPTOR paper, Table 10 gives dataset statistics. What is the average summary length in tokens for QASPER?",
+    "answer": "145.9",
+    "evidence_pages": [
+      17
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "145.9 tokens"
+    ],
+    "notes": "Table 10 on page 17, QASPER row, first numeric column."
+  },
+  {
+    "id": "q082",
+    "document": "raptor.pdf",
+    "question": "In the RAPTOR paper, Table 7 (QuALITY accuracies), what is the Hard Subset accuracy of CoLISA (DeBERTaV3-large)?",
+    "answer": "54.7",
+    "evidence_pages": [
+      9
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "54.7%"
+    ],
+    "notes": "Table 7 on page 9, CoLISA row, Hard Subset column."
+  },
+  {
+    "id": "q083",
+    "document": "raptor.pdf",
+    "question": "In the RAPTOR paper, Table 8 (Story 1 from QuALITY), what accuracy is obtained when querying 3 layers starting at Layer 2?",
+    "answer": "73.68",
+    "evidence_pages": [
+      9
+    ],
+    "question_type": "table",
+    "difficulty": "hard",
+    "split": "eval",
+    "alternative_answers": [
+      "73.68%"
+    ],
+    "notes": "Table 8 on page 9, row '3 layers', Layer 2 column."
+  },
+  {
+    "id": "q084",
+    "document": "raptor.pdf",
+    "question": "In the RAPTOR paper, what F-1 score does RAPTOR achieve on QASPER when the reader is Llama-2?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "False premise: readers are GPT-3, GPT-4 and UnifiedQA only; no Llama-2 results."
+  },
+  {
+    "id": "q085",
+    "document": "raptor.pdf",
+    "question": "What human accuracy on the QuALITY test set does the RAPTOR paper report as an upper bound?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "hard",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "No human accuracy figure is reported in the paper."
+  },
+  {
+    "id": "q086",
+    "document": "react.pdf",
+    "question": "In the ReAct paper, what does the lookup[string] action of the Wikipedia API return?",
+    "answer": "the next sentence in the page containing string",
+    "evidence_pages": [
+      4
+    ],
+    "question_type": "definition",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "next sentence in the page containing the string"
+    ],
+    "notes": "Section 3.1 Action Space on page 4."
+  },
+  {
+    "id": "q087",
+    "document": "react.pdf",
+    "question": "In the ReAct paper, on how many unseen evaluation games is ALFWorld evaluated?",
+    "answer": "134",
+    "evidence_pages": [
+      7
+    ],
+    "question_type": "factual",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "ALFWorld paragraph on page 7."
+  },
+  {
+    "id": "q088",
+    "document": "react.pdf",
+    "question": "In Figure 1 of the ReAct paper, which game is used in part (2) to compare Act-only and ReAct prompting?",
+    "answer": "AlfWorld",
+    "evidence_pages": [
+      2
+    ],
+    "question_type": "figure",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "ALFWorld"
+    ],
+    "notes": "Figure 1 caption on page 2, part (2)."
+  },
+  {
+    "id": "q089",
+    "document": "react.pdf",
+    "question": "In Figure 2 of the ReAct paper, what does the y-axis of the right-hand plot show?",
+    "answer": "Fever Acc",
+    "evidence_pages": [
+      5
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "Fever accuracy"
+    ],
+    "notes": "Figure 2 on page 5, y-axis label of the right plot."
+  },
+  {
+    "id": "q090",
+    "document": "react.pdf",
+    "question": "In the ReAct paper, by how many percentage points does the best ReAct trial beat the best BUTLER trial on ALFWorld?",
+    "answer": "34",
+    "evidence_pages": [
+      1,
+      8
+    ],
+    "question_type": "multi_hop",
+    "difficulty": "hard",
+    "split": "eval",
+    "alternative_answers": [
+      "34%",
+      "34 percentage points"
+    ],
+    "notes": "Page 8 Results gives 71% (ReAct) and 37% (BUTLER); the abstract on page 1 states the 34% gap."
+  },
+  {
+    "id": "q091",
+    "document": "react.pdf",
+    "question": "In the ReAct paper, how many trajectories with correct answers were used to finetune the smaller PaLM models?",
+    "answer": "3,000",
+    "evidence_pages": [
+      5
+    ],
+    "question_type": "numerical",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [
+      "3000"
+    ],
+    "notes": "Section 3.2 Finetuning paragraph on page 5."
+  },
+  {
+    "id": "q092",
+    "document": "react.pdf",
+    "question": "In the ReAct paper's Table 1 (PaLM-540B prompting results), what Fever accuracy does the CoT-SC -> ReAct method reach?",
+    "answer": "64.6",
+    "evidence_pages": [
+      5
+    ],
+    "question_type": "table",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Table 1 on page 5, Fever (Acc) column, CoT-SC -> ReAct row."
+  },
+  {
+    "id": "q093",
+    "document": "react.pdf",
+    "question": "In the ReAct paper's Table 2 (success and failure modes on HotpotQA), what percentage of CoT's cases fall under the Hallucination failure mode?",
+    "answer": "56%",
+    "evidence_pages": [
+      6
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "56"
+    ],
+    "notes": "Table 2 on page 6, Failure > Hallucination row, CoT column."
+  },
+  {
+    "id": "q094",
+    "document": "react.pdf",
+    "question": "In the ReAct paper's Table 3 (AlfWorld task-specific success rates), what success rate (%) does ReAct (avg) get on the Heat task?",
+    "answer": "83",
+    "evidence_pages": [
+      8
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Table 3 on page 8, ReAct (avg) row, Heat column."
+  },
+  {
+    "id": "q095",
+    "document": "react.pdf",
+    "question": "In the ReAct paper's Table 4 (WebShop), what success rate (SR) does ReAct achieve?",
+    "answer": "40.0",
+    "evidence_pages": [
+      8
+    ],
+    "question_type": "table",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [
+      "40"
+    ],
+    "notes": "Table 4 on page 8, ReAct row, SR column."
+  },
+  {
+    "id": "q096",
+    "document": "react.pdf",
+    "question": "In the ReAct paper, how many GPU hours were needed to finetune PaLM-62B on the 3,000 trajectories?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "The paper never reports GPU hours or training compute."
+  },
+  {
+    "id": "q097",
+    "document": "react.pdf",
+    "question": "In the ReAct paper, what ALFWorld success rate does ReAct reach with GPT-4?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "False premise: only PaLM-540B and GPT-3 (text-davinci-002) are used; GPT-4 is never mentioned."
+  },
+  {
+    "id": "q098",
+    "document": "self-rag.pdf",
+    "question": "In the Self-RAG paper, which off-the-shelf retriever model is used by default?",
+    "answer": "Contriever-MS MARCO",
+    "evidence_pages": [
+      7
+    ],
+    "question_type": "factual",
+    "difficulty": "easy",
+    "split": "dev",
+    "alternative_answers": [
+      "Contriever"
+    ],
+    "notes": "Section 4.3, 'Training data and settings' paragraph."
+  },
+  {
+    "id": "q099",
+    "document": "self-rag.pdf",
+    "question": "In Figure 1 of the Self-RAG paper (overview), what is Step 3 of the Self-RAG panel called?",
+    "answer": "Critique outputs and select best segment",
+    "evidence_pages": [
+      2
+    ],
+    "question_type": "figure",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Figure 1, right panel, Step 3 label."
+  },
+  {
+    "id": "q100",
+    "document": "self-rag.pdf",
+    "question": "In the Self-RAG paper's Figure 3(a) ablation, what ASQA (em) score does the 'No Critic' training variant get?",
+    "answer": "18.1",
+    "evidence_pages": [
+      9
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Figure 3(a), 'No Critic' row under Training, AS (em) column."
+  },
+  {
+    "id": "q101",
+    "document": "self-rag.pdf",
+    "question": "In the Self-RAG paper's Figure 3(b) on customization, which two metrics are shown while changing the weight for IsSupport?",
+    "answer": "citation precision and Mauve",
+    "evidence_pages": [
+      9
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "Precision and Mauve"
+    ],
+    "notes": "Figure 3 caption (b): effects of soft weights on ASQA citation precision and Mauve."
+  },
+  {
+    "id": "q102",
+    "document": "self-rag.pdf",
+    "question": "In the Self-RAG paper, the critic is initialized from the same base LM as the generator. What accuracy does that base LM's critic reach on Retrieve prediction in Figure 5?",
+    "answer": "93.8",
+    "evidence_pages": [
+      5,
+      18
+    ],
+    "question_type": "multi_hop",
+    "difficulty": "hard",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "Base LM Llama 2-7B named on page 5; Figure 5 (page 18) Llama2-7B row, Retrieve column."
+  },
+  {
+    "id": "q103",
+    "document": "self-rag.pdf",
+    "question": "In the Self-RAG paper, what default weight values are given to the ISREL, ISSUP and ISUSE critique tokens at inference?",
+    "answer": "1.0, 1.0 and 0.5",
+    "evidence_pages": [
+      7
+    ],
+    "question_type": "numerical",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "1.0, 1.0, 0.5"
+    ],
+    "notes": "Section 4.3, 'Inference settings' paragraph."
+  },
+  {
+    "id": "q104",
+    "document": "self-rag.pdf",
+    "question": "In the Self-RAG paper, Table 2 (overall results on six tasks), what FactScore on biography generation does SELF-RAG 7B obtain?",
+    "answer": "81.2",
+    "evidence_pages": [
+      8
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "Table 2, 'Our SELF-RAG 7B' row, Bio (FS) column."
+  },
+  {
+    "id": "q105",
+    "document": "self-rag.pdf",
+    "question": "In the Self-RAG paper, Table 3 (generator training data statistics), how many instances come from the GPT-4 Alpaca dataset?",
+    "answer": "26,168",
+    "evidence_pages": [
+      18
+    ],
+    "question_type": "table",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "26168"
+    ],
+    "notes": "Table 3, GPT-4 Alpaca row, number of instances."
+  },
+  {
+    "id": "q106",
+    "document": "self-rag.pdf",
+    "question": "In the Self-RAG paper, what accuracy does Self-RAG obtain on the MMLU benchmark?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "MMLU is never evaluated; false premise."
+  },
+  {
+    "id": "q107",
+    "document": "self-rag.pdf",
+    "question": "What PopQA accuracy does the 70B Self-RAG model reach?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Only 7B and 13B Self-RAG models exist in the paper; false premise."
+  },
+  {
+    "id": "q108",
+    "document": "self-rag.pdf",
+    "question": "What is the average inference latency per query reported for Self-RAG?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "Latency is never reported in the Self-RAG paper."
+  },
+  {
+    "id": "q109",
+    "document": "streamingllm.pdf",
+    "question": "In the StreamingLLM paper, which Softmax property is blamed for the emergence of attention sinks?",
+    "answer": "attention scores must sum up to one",
+    "evidence_pages": [
+      2
+    ],
+    "question_type": "explanation",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "sum up to one",
+      "sum to one"
+    ],
+    "notes": "Introduction on page 2, paragraph on attention sinks."
+  },
+  {
+    "id": "q110",
+    "document": "streamingllm.pdf",
+    "question": "In the StreamingLLM paper, up to how many tokens can models reliably handle with StreamingLLM?",
+    "answer": "4 million tokens",
+    "evidence_pages": [
+      1,
+      2
+    ],
+    "question_type": "factual",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [
+      "4 million"
+    ],
+    "notes": "Abstract on page 1 and introduction on page 2."
+  },
+  {
+    "id": "q111",
+    "document": "streamingllm.pdf",
+    "question": "In Figure 1 of the StreamingLLM paper, what perplexity (PPL) is shown for Dense Attention?",
+    "answer": "5641",
+    "evidence_pages": [
+      2
+    ],
+    "question_type": "figure",
+    "difficulty": "easy",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Figure 1 panel (a) on page 2."
+  },
+  {
+    "id": "q112",
+    "document": "streamingllm.pdf",
+    "question": "In Figure 4 of the StreamingLLM paper, what is the cache part that holds the recent tokens called?",
+    "answer": "Rolling KV Cache",
+    "evidence_pages": [
+      5
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Figure 4 labels on page 5."
+  },
+  {
+    "id": "q113",
+    "document": "streamingllm.pdf",
+    "question": "In Figure 8 of the StreamingLLM paper (first StreamEval sample), what is the REGISTER_CONTENT in line 0?",
+    "answer": "<8806>",
+    "evidence_pages": [
+      8
+    ],
+    "question_type": "figure",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "8806"
+    ],
+    "notes": "Figure 8 on page 8, first line of the Input Content box."
+  },
+  {
+    "id": "q114",
+    "document": "streamingllm.pdf",
+    "question": "In the StreamingLLM paper, how many parameters do the language models pre-trained from scratch with a sink token have?",
+    "answer": "160 million",
+    "evidence_pages": [
+      6
+    ],
+    "question_type": "numerical",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [
+      "160M",
+      "160-million"
+    ],
+    "notes": "Section 3.3 on page 6."
+  },
+  {
+    "id": "q115",
+    "document": "streamingllm.pdf",
+    "question": "In the StreamingLLM paper's Table 2, what perplexity does Llama-2-7B get with the cache config 0+4096?",
+    "answer": "3359.95",
+    "evidence_pages": [
+      5
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "Table 2 on page 5, Llama-2-7B row, 0+4096 column."
+  },
+  {
+    "id": "q116",
+    "document": "streamingllm.pdf",
+    "question": "In the StreamingLLM paper's Table 5 (streaming ARC accuracy), what accuracy does StreamingLLM get on Arc-C with Llama-2-70B-Chat?",
+    "answer": "80.20",
+    "evidence_pages": [
+      8
+    ],
+    "question_type": "table",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [
+      "80.2"
+    ],
+    "notes": "Table 5 on page 8, StreamingLLM row, last column (70B Arc-C)."
+  },
+  {
+    "id": "q117",
+    "document": "streamingllm.pdf",
+    "question": "In the StreamingLLM paper's Table 8 (LongBench), what GovReport score does the Truncation 1750+1750 baseline get?",
+    "answer": "27.3",
+    "evidence_pages": [
+      17
+    ],
+    "question_type": "table",
+    "difficulty": "hard",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Table 8 on page 17, Truncation 1750+1750 row, GovReport column."
+  },
+  {
+    "id": "q118",
+    "document": "streamingllm.pdf",
+    "question": "In the StreamingLLM paper, on how many NVIDIA A100 GPUs was the 160M sink-token model pre-trained?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "dev",
+    "alternative_answers": [],
+    "notes": "False premise: pre-training used an 8xA6000 server; A100 is never mentioned."
+  },
+  {
+    "id": "q119",
+    "document": "streamingllm.pdf",
+    "question": "In the StreamingLLM paper, what per-token decoding latency does StreamingLLM have on Llama-2-70B?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "hard",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "Efficiency results (Figure 10) only cover Llama-2-7B and Llama-2-13B."
+  },
+  {
+    "id": "q120",
+    "document": "streamingllm.pdf",
+    "question": "In the StreamingLLM paper, what perplexity does StreamingLLM reach on Mistral-7B?",
+    "answer": null,
+    "evidence_pages": [],
+    "question_type": "unanswerable",
+    "difficulty": "medium",
+    "split": "eval",
+    "alternative_answers": [],
+    "notes": "False premise: Mistral is never evaluated; only Llama-2, MPT, Falcon and Pythia."
+  }
+]
