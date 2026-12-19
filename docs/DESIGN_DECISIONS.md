@@ -4579,3 +4579,18 @@ question after a fresh warmup got a first token at 22.03 seconds on the
 1,039-token prompt. It answered in 53.10 seconds with page 1 and three HTTP
 requests. The local probe used the real LLM and stand-in retrieval models.
 The Colab T4 still needs a live check.
+
+## DD-113. Check PostgreSQL before starting the cluster in Colab
+
+**Decision.** Section 3 checks the cluster status and starts PostgreSQL only
+when it is stopped.
+
+**Why.** Installing PostgreSQL in Colab can start the cluster automatically.
+Starting an already running cluster returns exit status 2, which interrupted
+the notebook before it could create the database.
+
+**Alternatives.** Ignore errors from the start command. That would hide real
+startup failures.
+
+**How it is checked.** `tests/test_colab_startup.py` runs the generated startup
+statement with a running and a stopped cluster.
