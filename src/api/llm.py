@@ -5,7 +5,7 @@ from collections.abc import Callable
 from threading import BoundedSemaphore
 from time import sleep
 
-from httpx import TransportError
+from httpx import Timeout, TransportError
 from openai import APIConnectionError, APIError, APIStatusError, OpenAI
 
 from ..config import GenerationConfig
@@ -18,11 +18,16 @@ _IMAGE_TYPES = {b"\x89PNG\r\n\x1a\n": "image/png", b"\xff\xd8\xff": "image/jpeg"
 
 
 def _with_image(text: str, image: bytes) -> list[dict]:
-    mime = next((m for magic, m in _IMAGE_TYPES.items() if image.startswith(magic)), None)
+    mime = next(
+        (m for magic, m in _IMAGE_TYPES.items() if image.startswith(magic)), None
+    )
     if mime is None:
         raise GenerationError("The image must be a PNG or JPEG file.")
     url = f"data:{mime};base64,{b64encode(image).decode()}"
-    return [{"type": "text", "text": text}, {"type": "image_url", "image_url": {"url": url}}]
+    return [
+        {"type": "text", "text": text},
+        {"type": "image_url", "image_url": {"url": url}},
+    ]
 
 
 class RemoteBackend:
@@ -37,20 +42,33 @@ class RemoteBackend:
         models = self.client.with_options(timeout=3).models.list()
         return any(model.id == self.config.model_id for model in models.data)
 
-    def generate(self, system_prompt: str, user_prompt: str, image: bytes | None = None) -> str:
+    def generate(
+        self, system_prompt: str, user_prompt: str, image: bytes | None = None
+    ) -> str:
         content = user_prompt if image is None else _with_image(user_prompt, image)
         return run_bounded(
-            "Model call", self.config.call_timeout_s, self._slots,
+            "Model call",
+            self.config.call_timeout_s,
+            self._slots,
             lambda: self._generate(system_prompt, content),
         )
 
     def _generate(self, system_prompt: str, user_content: str | list[dict]) -> str:
         for attempt in range(3):
             try:
-                stream = self.client.with_options(timeout=min(20, remaining_seconds())).chat.completions.create(
+                remaining = remaining_seconds()
+                timeout = Timeout(min(20, remaining), read=remaining)
+                stream = self.client.with_options(
+                    timeout=timeout
+                ).chat.completions.create(
                     model=self.config.model_id,
-                    messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": user_content}],
-                    temperature=self.config.temperature, max_tokens=self.config.max_new_tokens, stream=True,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_content},
+                    ],
+                    temperature=self.config.temperature,
+                    max_tokens=self.config.max_new_tokens,
+                    stream=True,
                 )
                 with stream:
                     parts = []
@@ -65,18 +83,25 @@ class RemoteBackend:
                         if choice.finish_reason in {"stop", "length"}:
                             finished = True
                     if not finished or not parts:
-                        raise GenerationError("The model did not return a complete answer.")
+                        raise GenerationError(
+                            "The model did not return a complete answer."
+                        )
                     return "".join(parts)
             except (APIError, TransportError) as exc:
                 retryable = isinstance(exc, (APIConnectionError, TransportError)) or (
-                    isinstance(exc, APIStatusError) and (exc.status_code in {408, 429} or exc.status_code >= 500)
+                    isinstance(exc, APIStatusError)
+                    and (exc.status_code in {408, 429} or exc.status_code >= 500)
                 )
                 if attempt == 2 or not retryable:
-                    raise GenerationError("The model service could not answer.") from exc
+                    raise GenerationError(
+                        "The model service could not answer."
+                    ) from exc
                 sleep(min(0.25 * 2**attempt, remaining_seconds()))
         raise AssertionError("unreachable")
 
 
 def figure_captioner(backend: RemoteBackend) -> Callable[[bytes], str]:
     """Describe one figure image with the model (DD-104)."""
-    return lambda image: backend.generate(FIGURE_SYSTEM_PROMPT, FIGURE_USER_PROMPT, image)
+    return lambda image: backend.generate(
+        FIGURE_SYSTEM_PROMPT, FIGURE_USER_PROMPT, image
+    )

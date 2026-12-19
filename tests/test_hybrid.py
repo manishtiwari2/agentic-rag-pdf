@@ -24,8 +24,13 @@ import pytest
 
 from src.benchmark.schema import Question, load_questions
 from src.chunking.base import Chunk
-from src.config import OVERLAP_RERANKER, RAGConfig, RerankingConfig, RetrievalConfig
-from src.errors import ConfigurationError, IndexNotBuiltError, RerankingError, RetrievalError
+from src.config import OVERLAP_RERANKER, RAGConfig, RerankingConfig
+from src.errors import (
+    ConfigurationError,
+    IndexNotBuiltError,
+    RerankingError,
+    RetrievalError,
+)
 from src.evaluation.benchmark import run_benchmark_cli, score_result
 from src.evaluation.metrics import (
     CONTEXT_SELECTION_FAILURE,
@@ -58,7 +63,9 @@ BASELINE = pathlib.Path("results/baseline")
 HYBRID = pathlib.Path("results/hybrid")
 
 
-def chunk(index: int, text: str = "body text", pages: tuple[int, ...] | None = None) -> Chunk:
+def chunk(
+    index: int, text: str = "body text", pages: tuple[int, ...] | None = None
+) -> Chunk:
     return Chunk(
         chunk_id=f"doc:c:{index:05d}",
         document_id="doc",
@@ -154,7 +161,9 @@ class TestLexicalRetrievalJustifiesItself:
         fused = reciprocal_rank_fusion(
             [dense.retrieve(IDENTIFIER_QUERY, 7), lexical.retrieve(IDENTIFIER_QUERY, 7)]
         )
-        dense_rank = [r.chunk.index for r in dense.retrieve(IDENTIFIER_QUERY, 7)].index(TARGET)
+        dense_rank = [r.chunk.index for r in dense.retrieve(IDENTIFIER_QUERY, 7)].index(
+            TARGET
+        )
         fused_rank = [r.chunk.index for r in fused].index(TARGET)
         assert fused_rank < dense_rank
 
@@ -162,12 +171,20 @@ class TestLexicalRetrievalJustifiesItself:
 class TestLexicalRetriever:
     def test_numbers_stay_whole(self):
         assert tokenize("Peak 9.4 GB, 1,200 tokens; part 884211") == [
-            "peak", "9.4", "gb", "1200", "tokens", "part", "884211",
+            "peak",
+            "9.4",
+            "gb",
+            "1200",
+            "tokens",
+            "part",
+            "884211",
         ]
 
     def test_a_decimal_does_not_match_its_digits(self):
         lexical = LexicalRetriever()
-        lexical.index([chunk(0, "It read 3.14 volts."), chunk(1, "It read 14 and 3 volts.")])
+        lexical.index(
+            [chunk(0, "It read 3.14 volts."), chunk(1, "It read 14 and 3 volts.")]
+        )
         assert lexical.retrieve("which reading was 3.14", 2)[0].chunk.index == 0
 
     def test_a_chunk_sharing_no_term_is_not_returned(self):
@@ -193,7 +210,9 @@ class TestLexicalRetriever:
         for _ in range(3):
             lexical = LexicalRetriever()
             lexical.index(chunks)
-            runs.append([(h.chunk_id, h.score) for h in lexical.retrieve(IDENTIFIER_QUERY, 7)])
+            runs.append(
+                [(h.chunk_id, h.score) for h in lexical.retrieve(IDENTIFIER_QUERY, 7)]
+            )
         assert runs[0] == runs[1] == runs[2]
 
     def test_errors_are_explicit(self):
@@ -344,7 +363,10 @@ class TestRerank:
     def test_provenance_survives(self):
         items = reciprocal_rank_fusion([ranking(0, 1), ranking(1, source="lexical")])
         out = rerank(Fixed([0.0, 1.0]), "q", items)
-        assert {r.chunk.index: r.source for r in out} == {0: "dense", 1: "dense+lexical"}
+        assert {r.chunk.index: r.source for r in out} == {
+            0: "dense",
+            1: "dense+lexical",
+        }
 
     def test_a_wrong_number_of_scores_is_an_error(self):
         with pytest.raises(RerankingError):
@@ -361,7 +383,10 @@ class TestTermOverlapReranker:
         reranker = TermOverlapReranker()
         scores = reranker.score(
             "peak memory during generation",
-            ["Latency was measured on a T4.", "Peak memory during generation was 9.4 GB."],
+            [
+                "Latency was measured on a T4.",
+                "Peak memory during generation was 9.4 GB.",
+            ],
         )
         assert scores[1] > scores[0]
 
@@ -390,7 +415,8 @@ class TestTermOverlapReranker:
 
     def test_the_configuration_chooses_the_backend(self):
         assert isinstance(
-            build_reranker(RerankingConfig(model_id=OVERLAP_RERANKER)), TermOverlapReranker
+            build_reranker(RerankingConfig(model_id=OVERLAP_RERANKER)),
+            TermOverlapReranker,
         )
         # Built lazily: constructing the model-backed reranker loads nothing.
         assert isinstance(build_reranker(RerankingConfig()), CrossEncoderReranker)
@@ -431,9 +457,13 @@ class TestHybridPipeline:
         assert result.metadata["stages"][1] == STAGE_RERANKING
         assert result.metadata["reranker"] == OVERLAP_RERANKER
         assert result.citations
-        assert all(r.source in {"dense", "lexical", "dense+lexical"} for r in result.retrieved)
+        assert all(
+            r.source in {"dense", "lexical", "dense+lexical"} for r in result.retrieved
+        )
 
-    def test_the_ranking_does_not_depend_on_k(self, offline_config, structured_pdf_path):
+    def test_the_ranking_does_not_depend_on_k(
+        self, offline_config, structured_pdf_path
+    ):
         """The probe's depth-10 ranking is the ranking ``ask`` cut its five from."""
         pipeline = HybridRAGPipeline(hybrid_config(offline_config))
         pipeline.index(structured_pdf_path)
@@ -448,7 +478,8 @@ class TestHybridPipeline:
         for retrievers in (("dense",), ("lexical",)):
             config = hybrid_config(offline_config)
             config = dataclasses.replace(
-                config, retrieval=dataclasses.replace(config.retrieval, retrievers=retrievers)
+                config,
+                retrieval=dataclasses.replace(config.retrieval, retrievers=retrievers),
             )
             pipeline = HybridRAGPipeline(config)
             pipeline.index(structured_pdf_path)
@@ -480,8 +511,12 @@ class TestRerankerOffIsTheFusedRanking:
             fused = pipeline_off._retriever.candidates(question).fused
             result = pipeline_off.ask(question)
             assert fused_view(result.retrieved) == fused_view(fused[:k])
-            assert fused_view(pipeline_off.retrieve(question, 10)) == fused_view(fused[:10])
-            assert result.metadata["pre_rerank_chunk_ids"] == [r.chunk_id for r in result.retrieved]
+            assert fused_view(pipeline_off.retrieve(question, 10)) == fused_view(
+                fused[:10]
+            )
+            assert result.metadata["pre_rerank_chunk_ids"] == [
+                r.chunk_id for r in result.retrieved
+            ]
 
     def test_it_declares_no_reranking_stage(self, pipeline_off):
         result = pipeline_off.ask("How are chunks embedded?")
@@ -494,7 +529,9 @@ class TestRerankerOffIsTheFusedRanking:
         """A reranker that cannot separate any two candidates leaves fusion's
         order alone (the stable sort), so ON-with-no-signal equals OFF on the
         ranking; ``score`` differs, which is why OFF does not rerank at all."""
-        on = HybridRAGPipeline(hybrid_config(offline_config), reranker=Fixed([0.0] * 50))
+        on = HybridRAGPipeline(
+            hybrid_config(offline_config), reranker=Fixed([0.0] * 50)
+        )
         off = HybridRAGPipeline(hybrid_config(offline_config, enabled=False))
         for pipeline in (on, off):
             pipeline.index(structured_pdf_path)
@@ -548,12 +585,16 @@ class TestHarnessDoesNotChangeBaselineBAnswers:
         assert instrumented.answer == bare.answer
         assert instrumented.cited_pages == bare.cited_pages
         assert fused_view(instrumented.retrieved) == fused_view(bare.retrieved)
-        assert [e.marker for e in instrumented.evidence] == [e.marker for e in bare.evidence]
+        assert [e.marker for e in instrumented.evidence] == [
+            e.marker for e in bare.evidence
+        ]
         strip = lambda m: {k: v for k, v in m.items() if k not in self.TIMING_KEYS}  # noqa: E731
         assert strip(instrumented.metadata) == strip(bare.metadata)
         assert scored.record["answer"] == bare.answer
 
-    def test_the_probe_does_not_disturb_the_index(self, offline_config, structured_pdf_path):
+    def test_the_probe_does_not_disturb_the_index(
+        self, offline_config, structured_pdf_path
+    ):
         pipeline = HybridRAGPipeline(hybrid_config(offline_config))
         pipeline.index(structured_pdf_path)
         before = pipeline.ask("How are chunks embedded?")
@@ -568,7 +609,9 @@ class TestHarnessDoesNotChangeBaselineBAnswers:
 # ---------------------------------------------------------------------------
 
 
-def question_on(pages: tuple[int, ...], answer: str = "The figure was 123456.") -> Question:
+def question_on(
+    pages: tuple[int, ...], answer: str = "The figure was 123456."
+) -> Question:
     """A question the offline system will get wrong, so it needs a category."""
     return Question(
         id="q900",
@@ -591,15 +634,24 @@ def result_with(
         RetrievedChunk(chunk=chunk(i, "some passage", pages), score=1.0, rank=i + 1)
         for i, pages in enumerate(answer_pages)
     )
-    shown = retrieved if evidence_pages is None else tuple(
-        RetrievedChunk(chunk=chunk(50 + i, "some passage", pages), score=1.0, rank=i + 1)
-        for i, pages in enumerate(evidence_pages)
+    shown = (
+        retrieved
+        if evidence_pages is None
+        else tuple(
+            RetrievedChunk(
+                chunk=chunk(50 + i, "some passage", pages), score=1.0, rank=i + 1
+            )
+            for i, pages in enumerate(evidence_pages)
+        )
     )
     return RAGResult(
         question="What was the figure?",
         answer="The figure was 7. [C1]",
         citations=(),
-        evidence=tuple(EvidenceItem(number=i + 1, text="some passage", retrieved=r) for i, r in enumerate(shown)),
+        evidence=tuple(
+            EvidenceItem(number=i + 1, text="some passage", retrieved=r)
+            for i, r in enumerate(shown)
+        ),
         retrieved=retrieved,
         abstained=False,
         metadata={"pipeline": "test", **metadata},
@@ -615,7 +667,9 @@ class TestRerankingErrorCategory:
     the reranker off."""
 
     def test_gold_pushed_out_by_the_reranker_is_a_reranking_failure(self):
-        result = result_with(((4,), (5,)), stages=RERANKED_STAGES, pre_rerank_pages=[3, 4])
+        result = result_with(
+            ((4,), (5,)), stages=RERANKED_STAGES, pre_rerank_pages=[3, 4]
+        )
         run = score_result(question_on((3,)), result, system="test")
         assert run.score.error_category == RERANKING_FAILURE
 
@@ -627,13 +681,18 @@ class TestRerankingErrorCategory:
     def test_gold_the_reranker_was_never_handed_is_a_retrieval_failure(self):
         """Deeper in the pool, or dropped by fusion: the reranker did not lose
         it, because the reranker-off system would not have had it either."""
-        result = result_with(((4,), (5,)), stages=RERANKED_STAGES, pre_rerank_pages=[4, 6])
+        result = result_with(
+            ((4,), (5,)), stages=RERANKED_STAGES, pre_rerank_pages=[4, 6]
+        )
         run = score_result(question_on((3,)), result, system="test")
         assert run.score.error_category == RETRIEVAL_FAILURE
 
     def test_gold_the_reranker_kept_is_not_a_reranking_failure(self):
         result = result_with(
-            ((3,), (5,)), evidence_pages=((5,),), stages=RERANKED_STAGES, pre_rerank_pages=[3]
+            ((3,), (5,)),
+            evidence_pages=((5,),),
+            stages=RERANKED_STAGES,
+            pre_rerank_pages=[3],
         )
         run = score_result(question_on((3,)), result, system="test")
         assert run.score.error_category == CONTEXT_SELECTION_FAILURE
@@ -643,7 +702,9 @@ class TestRerankingErrorCategory:
         run = score_result(question_on((3, 4)), result, system="test")
         assert run.score.error_category != RERANKING_FAILURE
 
-    def test_end_to_end_through_the_real_pipeline(self, offline_config, structured_pdf_path):
+    def test_end_to_end_through_the_real_pipeline(
+        self, offline_config, structured_pdf_path
+    ):
         """A real ``HybridRAGPipeline`` whose reranker inverts the pool, scored
         by the real harness, on a question whose gold page is exactly the page
         the pre-rerank top-1 had and the post-rerank top-1 lacks."""
@@ -667,9 +728,11 @@ class TestRerankingErrorCategory:
         assert run.record["metrics"]["error_category"] == RERANKING_FAILURE
 
         # The same pipeline with the reranker off answers from the gold page.
-        off = HybridRAGPipeline(dataclasses.replace(
-            config, reranking=dataclasses.replace(config.reranking, enabled=False)
-        ))
+        off = HybridRAGPipeline(
+            dataclasses.replace(
+                config, reranking=dataclasses.replace(config.reranking, enabled=False)
+            )
+        )
         off.index(structured_pdf_path)
         off_pages = {p for r in off.ask(text).retrieved for p in r.pages}
         assert set(gold) <= off_pages
@@ -723,10 +786,14 @@ def _same(new, old) -> bool:
     return _difference(new, old) is None
 
 
-@pytest.mark.skipif(not BENCHMARK.exists(), reason="benchmark/questions.json is not present")
+@pytest.mark.skipif(
+    not BENCHMARK.exists(), reason="benchmark/questions.json is not present"
+)
 def _before_dd107(config):
     """The stored baselines were made before hidden text was dropped (DD-107)."""
-    return dataclasses.replace(config, ingestion=dataclasses.replace(config.ingestion, drop_hidden_text=False))
+    return dataclasses.replace(
+        config, ingestion=dataclasses.replace(config.ingestion, drop_hidden_text=False)
+    )
 
 
 class TestBaselineAIsUnchanged:
@@ -737,20 +804,31 @@ class TestBaselineAIsUnchanged:
     change the hash) and the two version strings. This is the evidence
     ``metrics.SCORE_COMPATIBLE_VERSIONS`` cites."""
 
-    VOLATILE = frozenset({
-        "retrieval_s", "generation_s", "latency_s", "latency", "config_fingerprint",
-        "scoring_rules_version", "error_taxonomy_version",
-    })
+    VOLATILE = frozenset(
+        {
+            "retrieval_s",
+            "generation_s",
+            "latency_s",
+            "latency",
+            "config_fingerprint",
+            "scoring_rules_version",
+            "error_taxonomy_version",
+        }
+    )
 
     def _strip(self, value):
         if isinstance(value, dict):
-            return {k: self._strip(v) for k, v in value.items() if k not in self.VOLATILE}
+            return {
+                k: self._strip(v) for k, v in value.items() if k not in self.VOLATILE
+            }
         if isinstance(value, list):
             return [self._strip(v) for v in value]
         return value
 
     def test_a_fresh_dense_run_reproduces_the_stored_baseline(self, tmp_path):
-        stored = json.loads((BASELINE / "per_question.json").read_text(encoding="utf-8"))
+        stored = json.loads(
+            (BASELINE / "per_question.json").read_text(encoding="utf-8")
+        )
         run_benchmark_cli(
             questions_path=BENCHMARK,
             documents_dir=DOCUMENTS,
@@ -760,7 +838,10 @@ class TestBaselineAIsUnchanged:
         fresh = json.loads((tmp_path / "per_question.json").read_text(encoding="utf-8"))
         assert len(fresh) == len(stored)
         for old, new in zip(self._strip(stored), self._strip(fresh)):
-            assert _difference(new, old) is None, (old["question_id"], _difference(new, old))
+            assert _difference(new, old) is None, (
+                old["question_id"],
+                _difference(new, old),
+            )
 
 
 @pytest.fixture(scope="module")
@@ -804,7 +885,10 @@ class TestBaselineBIsUnchanged:
         fresh = json.loads((out / "per_question.json").read_text(encoding="utf-8"))
         assert len(fresh) == len(stored)
         for old, new in zip(strip(stored), strip(fresh)):
-            assert _difference(new, old) is None, (old["question_id"], _difference(new, old))
+            assert _difference(new, old) is None, (
+                old["question_id"],
+                _difference(new, old),
+            )
 
 
 class TestFullBaselineBSmokeRun:
