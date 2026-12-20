@@ -4594,3 +4594,41 @@ startup failures.
 
 **How it is checked.** `tests/test_colab_startup.py` runs the generated startup
 statement with a running and a stopped cluster.
+
+## DD-114. Use the model to check weak word matches in interactive questions
+
+**Decision.** The real-model web app enables `agents.prefer_rules`. For simple
+questions, rule-based planning and evidence checks save model calls. If the
+word match is weak after retrieval, the generation model may answer from the
+retrieved passages and the LLM verifier must check the answer. A missing
+question number or empty context still refuses. Complex questions keep the
+existing planning path. The verifier sees cited passages. An uncited draft
+gets one retry with explicit marker instructions when the budget has room for
+both the retry and verification. Without valid markers the answer is refused.
+
+Standalone questions in a chat use their original wording. A request to
+format the previous answer uses its stored text and citations without a new
+model call, provided its cited versions are still selected. No page numbers
+are added to model prompts. The index fingerprint excludes `prefer_rules`
+because it only affects questions, and the default benchmark config is unchanged.
+
+**Why.** In a one-page résumé, the coursework was present but the question's
+word coverage was only 0.333. The misspelled achievements question had zero
+coverage. Both were refused before generation. The model also returned an
+uncited project list. The interactive path should let the model read the
+retrieved text, verify its claims, and keep the three-call cap.
+
+**Alternatives.** Lower the coverage threshold for every run, remove the
+verifier, or increase the cap. Those would change the existing experiments
+or weaken the checks on answers.
+
+**How it is checked.** `tests/test_interactive_answers.py` covers weak word
+matches, simple call counts, missing numbers, uncited drafts, unsupported
+answers and formatting with persisted chat citations. The local Qwen3-VL CPU
+probe with stand-in retrieval used the same résumé as the live demo. Coursework
+and achievements each answered with page 1 and two model calls. GPA took
+10.35 seconds with two calls (previously 42.29 seconds with three). The project
+list needed the citation retry and verification, taking 35.46 seconds with a
+warm prompt cache. Formatting took under 0.01 seconds and kept its citations.
+These are single local runs with different prompt cache histories. The live T4
+still needs to be checked.

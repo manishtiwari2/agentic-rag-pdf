@@ -255,7 +255,9 @@ class IngestionConfig:
 
     def __post_init__(self) -> None:
         if type(self.max_figures) is not int or self.max_figures < 0:
-            raise ConfigurationError("ingestion.max_figures must be zero or a positive integer.")
+            raise ConfigurationError(
+                "ingestion.max_figures must be zero or a positive integer."
+            )
         for name in (
             "max_upload_mb",
             "max_pages",
@@ -455,6 +457,8 @@ class AgentConfig:
     #: Most calls to the generation model one question may make, all
     #: components together (DD-108). The generator and the verifier are reserved.
     max_model_calls: int = 3
+    #: Interactive requests use cheap planning and defer weak word matches to verification.
+    prefer_rules: bool = False
 
 
 @dataclass(frozen=True)
@@ -610,7 +614,9 @@ class RAGConfig:
             or (a.evidence_controller_enabled and a.evidence_controller == "llm")
             or (a.verification_enabled and a.verifier == "llm")
         )
-        return llm_agent or (self.conflicts.enabled and self.conflicts.detector == "llm")
+        return llm_agent or (
+            self.conflicts.enabled and self.conflicts.detector == "llm"
+        )
 
     def fingerprint(self, *, for_index: bool = False) -> str:
         """Stable hash for a run or a stored index."""
@@ -633,6 +639,8 @@ class RAGConfig:
         if for_index or not self.model_call_cap_matters:
             # DD-108: the cap changes nothing for a run whose agents use rules.
             record["agents"].pop("max_model_calls")
+        if for_index or not self.agents.prefer_rules:
+            record["agents"].pop("prefer_rules")
         if for_index or not self.uses_table_calculator:
             record["agents"].pop("table_calculator")
         if for_index or not self.generation.strict_evidence_budget:

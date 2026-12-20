@@ -54,6 +54,16 @@ Rules:
 7. If the evidence does not contain enough information to answer, reply with exactly this sentence and nothing else:
 {ABSTENTION_SENTENCE}"""
 
+CITATION_RETRY_SYSTEM_PROMPT = (
+    SYSTEM_PROMPT
+    + """
+
+The first reply did not include valid evidence markers. Answer again and put
+one supported item on each line. End every item with the marker of its source
+passage, even if the item is just a name or value. Use only the markers shown
+in the evidence list."""
+)
+
 FIGURE_SYSTEM_PROMPT = f"""Describe one figure from a PDF so it can be searched.
 Say what kind of figure it is (chart, diagram, photo). Name its axes, labels and legend.
 Give the key values, trends and relations that you can read. Use 2 to 5 plain sentences.
