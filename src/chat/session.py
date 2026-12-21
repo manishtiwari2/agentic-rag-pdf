@@ -27,6 +27,7 @@ from ..agents.text import content_terms
 from ..call_budget import can_spend
 from ..deadlines import run_question
 from ..generation.backends import LLMBackend, ScriptedBackend
+from ..generation.citations import Citation
 from ..generation.prompts import ABSTENTION_SENTENCE, DOCUMENT_TEXT_IS_DATA
 from ..pipeline import RAGResult
 
@@ -45,6 +46,10 @@ _CONTINUATIONS = ("and ", "also ", "what about", "how about", "then ", "so ", "b
 _MIN_STANDALONE_TERMS = 3
 _WORD = re.compile(r"[a-z']+")
 _MARKERS = re.compile(r"\s*\[C\d+(?:, C\d+)*\]")
+_FORMAT_REQUEST = re.compile(
+    r"^\s*(?:please\s+)?(?:format|reformat|organize|reorganize)\b.*\b(?:previous|last|above|it|this|that)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -52,6 +57,7 @@ class Turn:
     question: str
     standalone: str
     answer: str
+    citations: tuple[Citation, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -134,18 +140,26 @@ class LLMRewriter:
 
     name = "llm"
 
-    def __init__(self, backend: LLMBackend, fallback: Rewriter | None = None, reserve: int = 1) -> None:
+    def __init__(
+        self, backend: LLMBackend, fallback: Rewriter | None = None, reserve: int = 1
+    ) -> None:
         self.backend = backend
         self.fallback = fallback or RuleBasedRewriter()
         #: Calls the question still needs after the rewrite (DD-108).
         self.reserve = reserve
 
     def rewrite(self, question: str, history: list[Turn]) -> Rewrite:
-        if not history:
+        if not history or not is_follow_up(question):
             return Rewrite(standalone=question, rewriter=self.name)
         if not can_spend(1, self.reserve):
-            return replace(self.fallback.rewrite(question, history), rewriter=self.name, fallback=True)
-        raw = self.backend.generate(REWRITE_SYSTEM_PROMPT, _rewrite_prompt(question, history))
+            return replace(
+                self.fallback.rewrite(question, history),
+                rewriter=self.name,
+                fallback=True,
+            )
+        raw = self.backend.generate(
+            REWRITE_SYSTEM_PROMPT, _rewrite_prompt(question, history)
+        )
         candidate = _first_line(raw)
         if (
             not candidate
@@ -184,7 +198,10 @@ class ChatSession:
     """
 
     def __init__(
-        self, pipeline: Any, rewriter: Rewriter | None = None, max_turns: int = DEFAULT_MAX_TURNS
+        self,
+        pipeline: Any,
+        rewriter: Rewriter | None = None,
+        max_turns: int = DEFAULT_MAX_TURNS,
     ) -> None:
         if max_turns < 1:
             raise ValueError("max_turns must be at least 1")
@@ -198,6 +215,28 @@ class ChatSession:
         history = list(self.history)
 
         def answer():
+            if _FORMAT_REQUEST.search(question):
+                previous = history[-1] if history else None
+                if previous is not None and previous.citations:
+                    formatted = "\n\n".join(
+                        re.sub(r"^[-*]\s+", "• ", line.strip())
+                        for line in previous.answer.splitlines()
+                        if line.strip()
+                    )
+                    result = RAGResult(
+                        question,
+                        formatted,
+                        previous.citations,
+                        (),
+                        (),
+                        False,
+                        {"model_calls": 0, "formatted_previous": True},
+                    )
+                    return Rewrite(previous.standalone, "format"), result
+                result = RAGResult(
+                    question, ABSTENTION_SENTENCE, (), (), (), True, {"model_calls": 0}
+                )
+                return Rewrite(question, "format"), result
             rewrite = self.rewriter.rewrite(question, history)
             return rewrite, self.pipeline.ask(rewrite.standalone)
 
@@ -207,7 +246,12 @@ class ChatSession:
         )
         self.turns += 1
         self.history.append(
-            Turn(question=question, standalone=rewrite.standalone, answer=result.answer)
+            Turn(
+                question=question,
+                standalone=rewrite.standalone,
+                answer=result.answer,
+                citations=result.citations,
+            )
         )
         del self.history[: -self.max_turns]
         conversation = {
@@ -219,7 +263,9 @@ class ChatSession:
             "rewriter_fallback": rewrite.fallback,
             "rewriter_model_calls": rewrite.model_calls,
         }
-        return replace(result, metadata={**result.metadata, "conversation": conversation})
+        return replace(
+            result, metadata={**result.metadata, "conversation": conversation}
+        )
 
     def reset(self) -> None:
         self.history.clear()

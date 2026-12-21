@@ -6,10 +6,10 @@
 - F6 done (DD-110): `benchmark-final/questions.json` has 120 questions, written by Claude from the PDF text at Manish's request. 49 dev, 71 eval. 35 table, 25 figure, 25 unanswerable. `validate-benchmark --final` passes.
 - Not audited by a person yet. README rule 6: check at least 20%, plus odd table and figure ones. CSF Fig. 6 (p18) gold was only checked by the writing agent.
 - F8 is half done: `docs/FUNDER_DECK.md` is a draft. Slide 7 (numbers) is empty on purpose. Do not fill it with offline numbers.
-- Next: Manish runs `colab_demo.ipynb` once on Colab (not run yet) and checks one upload and question via the link.
+- 2026-12-20: `fix/chat-answer-quality` builds on DD-112 and DD-113. DD-114 fixes false refusals, reduces simple questions to two model calls, retries uncited drafts and formats the last cited answer without a model call. Real Qwen CPU with stand-in retrieval passed the résumé questions. Colab patch sent; live T4 check pending.
 - F8 blocked on Manish: 1. real-model run first (real model never ran end to end). 2. run `notebooks/kaggle_benchmark.ipynb` on a Kaggle T4 (eval split). 3. laptop run: p50 latency and peak RAM (`docker-compose.laptop.yml`, `python -m src.api.seed_demo`).
 - Then: copy results to `results/final-2026/`, fill slide 7 from them, write the Ask slide.
 - Not measured: real-model answer quality at cap 3, real model vs the 6 visible-instruction PDFs (DD-107), figure chunks on the laptop (no Docling in the image).
 - Gotcha: `messages.insert()` with a list takes its columns from the first dict. Every row dict must list `request_id`.
 - Untracked, never stage: `HANDOFF.md`, `source/`, `docs/FINAL_CHECKS_SELF.md`, `docs/PROJECT_SUMMARY.md`. Ask before any push, PR or merge.
-- Docker Desktop must run for the full suite (about 13 min). Command: `python -m pytest -o addopts= -q 2>&1 | tail -8`.
+- Verified 2026-12-20 with Docker: `python -m pytest -o addopts= -q 2>&1 | tail -8` gave 1059 passed, 2 skipped, 3 warnings (15:28). Interactive, chat, call-cap, generation and laptop tests 120 passed. Ruff and `python -m src.cli validate-benchmark` passed. Local GPA 42.29 to 10.35 s, format 36.03 to under 0.01 s (single runs with different prompt cache histories).

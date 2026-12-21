@@ -4557,3 +4557,78 @@ user gets 404, bad input gets 422, no CSRF token gets 403.
 **How it is checked.** `tests/test_notebooks.py`: no drift, valid notebook, every `src` import exists, every code cell has a note before it, it clones the release tag, it runs the compose commands, the link is an allowed origin before the API starts, the model comes from `Settings`, no typed password.
 
 **Limits.** Not yet run on Colab. `cloudflared` is the latest release, not a pinned version. The session stops after a few hours or when idle, the link changes on every start, and uploads are lost. No memory limit on ingestion jobs in the demo. Behind the tunnel, per-IP rate limits depend on uvicorn reading `X-Forwarded-For` from cloudflared; for one tester this does not matter.
+
+## DD-112. Wait for model output within the call deadline
+
+**Decision.** The HTTP read timeout uses the remaining model or question
+deadline. Connect, write and pool timeouts keep their 20-second limit. The
+60-second call limit, 180-second question limit and three-call cap stay in place.
+
+**Why.** A warm Qwen3-VL model on the laptop CPU took over 20 seconds to
+start two calls. Ollama cancelled both requests after 20 seconds and the
+app retried them. The prompts were 1,039 and 946 tokens, below the 4,096
+context limit, and the Ollama log showed `truncated = 0`. The question
+answered with the right page in 61.60 seconds.
+
+**Alternatives.** Raise every timeout or increase the model context. The
+measured requests fit within the context, and the call already has a deadline.
+
+**How it is checked.** `tests/test_remote_timeout.py` tests a slow first token
+within the existing deadline and a shorter question deadline. The same local
+question after a fresh warmup got a first token at 22.03 seconds on the
+1,039-token prompt. It answered in 53.10 seconds with page 1 and three HTTP
+requests. The local probe used the real LLM and stand-in retrieval models.
+The Colab T4 still needs a live check.
+
+## DD-113. Check PostgreSQL before starting the cluster in Colab
+
+**Decision.** Section 3 checks the cluster status and starts PostgreSQL only
+when it is stopped.
+
+**Why.** Installing PostgreSQL in Colab can start the cluster automatically.
+Starting an already running cluster returns exit status 2, which interrupted
+the notebook before it could create the database.
+
+**Alternatives.** Ignore errors from the start command. That would hide real
+startup failures.
+
+**How it is checked.** `tests/test_colab_startup.py` runs the generated startup
+statement with a running and a stopped cluster.
+
+## DD-114. Use the model to check weak word matches in interactive questions
+
+**Decision.** The real-model web app enables `agents.prefer_rules`. For simple
+questions, rule-based planning and evidence checks save model calls. If the
+word match is weak after retrieval, the generation model may answer from the
+retrieved passages and the LLM verifier must check the answer. A missing
+question number or empty context still refuses. Complex questions keep the
+existing planning path. The verifier sees cited passages. An uncited draft
+gets one retry with explicit marker instructions when the budget has room for
+both the retry and verification. Without valid markers the answer is refused.
+
+Standalone questions in a chat use their original wording. A request to
+format the previous answer uses its stored text and citations without a new
+model call, provided its cited versions are still selected. No page numbers
+are added to model prompts. The index fingerprint excludes `prefer_rules`
+because it only affects questions, and the default benchmark config is unchanged.
+
+**Why.** In a one-page résumé, the coursework was present but the question's
+word coverage was only 0.333. The misspelled achievements question had zero
+coverage. Both were refused before generation. The model also returned an
+uncited project list. The interactive path should let the model read the
+retrieved text, verify its claims, and keep the three-call cap.
+
+**Alternatives.** Lower the coverage threshold for every run, remove the
+verifier, or increase the cap. Those would change the existing experiments
+or weaken the checks on answers.
+
+**How it is checked.** `tests/test_interactive_answers.py` covers weak word
+matches, simple call counts, missing numbers, uncited drafts, unsupported
+answers and formatting with persisted chat citations. The local Qwen3-VL CPU
+probe with stand-in retrieval used the same résumé as the live demo. Coursework
+and achievements each answered with page 1 and two model calls. GPA took
+10.35 seconds with two calls (previously 42.29 seconds with three). The project
+list needed the citation retry and verification, taking 35.46 seconds with a
+warm prompt cache. Formatting took under 0.01 seconds and kept its citations.
+These are single local runs with different prompt cache histories. The live T4
+still needs to be checked.

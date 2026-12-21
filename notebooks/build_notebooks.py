@@ -1003,7 +1003,8 @@ sh("apt-get", "install", "-y", "-qq", "postgresql-16", "postgresql-16-pgvector",
    "tesseract-ocr", "tesseract-ocr-eng")
 
 ADMIN_PASSWORD, APP_PASSWORD = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
-sh("pg_ctlcluster", "16", "main", "start")
+if subprocess.run(["pg_ctlcluster", "16", "main", "status"], capture_output=True).returncode != 0:
+    sh("pg_ctlcluster", "16", "main", "start")
 # The SQL goes in on stdin, so the password is not in the process list.
 subprocess.run(["runuser", "-u", "postgres", "--", "psql", "-v", "ON_ERROR_STOP=1"], text=True, check=True,
                input=f"CREATE ROLE rag_admin LOGIN SUPERUSER PASSWORD '{ADMIN_PASSWORD}';\\n"

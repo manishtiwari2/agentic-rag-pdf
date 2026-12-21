@@ -36,7 +36,7 @@ from src.evaluation.benchmark import (
     write_results,
     BenchmarkRun,
 )
-from src.evaluation.judge import JudgeVerdict, LLMJudge, parse_judge_reply
+from src.evaluation.judge import LLMJudge, parse_judge_reply
 from src.evaluation.metrics import (
     CONTEXT_SELECTION_FAILURE,
     ERROR_CATEGORIES,
@@ -96,7 +96,9 @@ def make_question(
     )
 
 
-def make_chunk(pages: tuple[int, ...], text: str = "body text", index: int = 0) -> Chunk:
+def make_chunk(
+    pages: tuple[int, ...], text: str = "body text", index: int = 0
+) -> Chunk:
     return Chunk(
         chunk_id=f"doc:chunk:{index:05d}",
         document_id="doc",
@@ -108,7 +110,11 @@ def make_chunk(pages: tuple[int, ...], text: str = "body text", index: int = 0) 
 
 def make_retrieved(*page_groups: tuple[int, ...], text: str = "body text"):
     return [
-        RetrievedChunk(chunk=make_chunk(pages, text, index), score=1.0 - index / 100, rank=index + 1)
+        RetrievedChunk(
+            chunk=make_chunk(pages, text, index),
+            score=1.0 - index / 100,
+            rank=index + 1,
+        )
         for index, pages in enumerate(page_groups)
     ]
 
@@ -224,7 +230,9 @@ class TestRecallVersusFullRecall:
         score = score_retrieval(question, make_retrieved((7,), (3,), (4,), (5,), (6,)))
 
         assert score.recall[5] == 1.0, "page 7 is in the top 5, so ANY-recall is a hit"
-        assert score.full_recall[5] == 0.0, "page 12 is missing, so ALL-recall is a miss"
+        assert score.full_recall[5] == 0.0, (
+            "page 12 is missing, so ALL-recall is a miss"
+        )
 
     def test_they_agree_when_every_gold_page_is_retrieved(self):
         question = make_question(pages=(7, 12), question_type="multi_hop")
@@ -238,9 +246,7 @@ class TestRecallVersusFullRecall:
 
     def test_k_bounds_the_hit(self):
         question = make_question(pages=(9,))
-        score = score_retrieval(
-            question, make_retrieved((1,), (2,), (3,), (4,), (9,))
-        )
+        score = score_retrieval(question, make_retrieved((1,), (2,), (3,), (4,), (9,)))
         assert score.recall[1] == 0.0
         assert score.recall[3] == 0.0
         assert score.recall[5] == 1.0
@@ -248,12 +254,18 @@ class TestRecallVersusFullRecall:
 
     def test_full_recall_at_5_is_reported_for_the_categories_that_need_it(self):
         scores = [
-            _scored(make_question(id="a", pages=(1, 9), question_type="multi_hop"),
-                    make_retrieved((1,))),
-            _scored(make_question(id="b", pages=(1, 9), question_type="comparison"),
-                    make_retrieved((1,), (9,))),
-            _scored(make_question(id="c", pages=(1,), question_type="factual"),
-                    make_retrieved((1,))),
+            _scored(
+                make_question(id="a", pages=(1, 9), question_type="multi_hop"),
+                make_retrieved((1,)),
+            ),
+            _scored(
+                make_question(id="b", pages=(1, 9), question_type="comparison"),
+                make_retrieved((1,), (9,)),
+            ),
+            _scored(
+                make_question(id="c", pages=(1,), question_type="factual"),
+                make_retrieved((1,)),
+            ),
         ]
         summary = summarize(scores)
         assert summary["n_multi_evidence_types"] == 2
@@ -285,7 +297,9 @@ class TestUnanswerableQuestionsAreExcluded:
     """
 
     def test_the_record_says_excluded_rather_than_zero(self):
-        question = make_question(id="q007", pages=(), answer=None, question_type="unanswerable")
+        question = make_question(
+            id="q007", pages=(), answer=None, question_type="unanswerable"
+        )
         score = score_retrieval(question, make_retrieved((1,), (2,)))
 
         assert score.scored is False
@@ -352,14 +366,21 @@ class TestAbstentionDenominators:
     @staticmethod
     def _population(abstain_on_answerable: bool, abstain_on_unanswerable: bool):
         answerable = [
-            make_score(answerable=True, abstained=abstain_on_answerable,
-                       correct=0.0 if abstain_on_answerable else 1.0)
+            make_score(
+                answerable=True,
+                abstained=abstain_on_answerable,
+                correct=0.0 if abstain_on_answerable else 1.0,
+            )
             for _ in range(8)
         ]
         unanswerable = [
-            make_score(answerable=False, abstained=abstain_on_unanswerable,
-                       correct=1.0 if abstain_on_unanswerable else 0.0,
-                       citation_scored=False, citation_any_correct=None)
+            make_score(
+                answerable=False,
+                abstained=abstain_on_unanswerable,
+                correct=1.0 if abstain_on_unanswerable else 0.0,
+                citation_scored=False,
+                citation_any_correct=None,
+            )
             for _ in range(2)
         ]
         return answerable + unanswerable
@@ -441,7 +462,8 @@ class TestDeterministicAnswerScoring:
 
     def test_an_alternative_answer_also_counts(self):
         question = make_question(
-            answer="IIT Madras.", alternative_answers=("Indian Institute of Technology Madras.",)
+            answer="IIT Madras.",
+            alternative_answers=("Indian Institute of Technology Madras.",),
         )
         score = score_answer(
             question,
@@ -467,7 +489,9 @@ class TestDeterministicAnswerScoring:
     def test_an_unanswerable_question_is_correct_exactly_when_abstained(self):
         question = make_question(pages=(), answer=None, question_type="unanswerable")
         abstained = score_answer(question, ABSTENTION_SENTENCE, True, "evidence", False)
-        answered = score_answer(question, "It was 9.4 GB. [C1]", False, "evidence", True)
+        answered = score_answer(
+            question, "It was 9.4 GB. [C1]", False, "evidence", True
+        )
         assert abstained.correct == 1.0
         assert answered.correct == 0.0
 
@@ -557,8 +581,13 @@ class TestErrorTaxonomy:
         assert classify(score, evidence_pages=(3,)) == ABSTENTION_FAILURE
 
     def test_abstention_failure_covers_a_false_answer(self):
-        score = make_score(answerable=False, abstained=False, correct=0.0,
-                           citation_scored=False, citation_any_correct=None)
+        score = make_score(
+            answerable=False,
+            abstained=False,
+            correct=0.0,
+            citation_scored=False,
+            citation_any_correct=None,
+        )
         assert classify(score, evidence_pages=(3,)) == ABSTENTION_FAILURE
 
     def test_hallucination(self):
@@ -587,8 +616,13 @@ class TestErrorTaxonomy:
             make_score(correct=0.0, gold_pages=(3,), retrieved_pages=(9,)),
             make_score(correct=0.0, gold_pages=(3,), retrieved_pages=(3, 4)),
             make_score(correct=0.0, abstained=True, citation_any_correct=0.0),
-            make_score(answerable=False, abstained=False, correct=0.0,
-                       citation_scored=False, citation_any_correct=None),
+            make_score(
+                answerable=False,
+                abstained=False,
+                correct=0.0,
+                citation_scored=False,
+                citation_any_correct=None,
+            ),
             make_score(correct=0.0, unsupported=True),
             make_score(correct=1.0, citation_any_correct=0.0),
             make_score(correct=1.0, verification_status=VERIFICATION_FAILED),
@@ -614,16 +648,25 @@ class TestErrorTaxonomy:
         reached = {
             classify(make_score(error="boom")),
             classify(make_score(correct=0.0, gold_pages=(3,), retrieved_pages=(9,))),
-            classify(make_score(correct=0.0), stages=(STAGE_RERANKING,),
-                     reranking_lost_gold=True),
+            classify(
+                make_score(correct=0.0),
+                stages=(STAGE_RERANKING,),
+                reranking_lost_gold=True,
+            ),
             classify(make_score(correct=0.0), evidence_pages=(4,)),
-            classify(make_score(correct=0.0, abstained=True, citation_any_correct=0.0),
-                     evidence_pages=(3,)),
+            classify(
+                make_score(correct=0.0, abstained=True, citation_any_correct=0.0),
+                evidence_pages=(3,),
+            ),
             classify(make_score(correct=0.0, unsupported=True), evidence_pages=(3,)),
-            classify(make_score(correct=1.0, citation_any_correct=0.0),
-                     evidence_pages=(3,)),
-            classify(make_score(correct=1.0, verification_status=VERIFICATION_FAILED),
-                     stages=(STAGE_VERIFICATION,), evidence_pages=(3,)),
+            classify(
+                make_score(correct=1.0, citation_any_correct=0.0), evidence_pages=(3,)
+            ),
+            classify(
+                make_score(correct=1.0, verification_status=VERIFICATION_FAILED),
+                stages=(STAGE_VERIFICATION,),
+                evidence_pages=(3,),
+            ),
             classify(make_score(correct=0.0), evidence_pages=(3,)),
         }
         assert set(ERROR_CATEGORIES) <= reached
@@ -673,16 +716,27 @@ class TestResultStorage:
     @pytest.fixture
     def written(self, tmp_path):
         runs = [
-            score_result(make_question(id="q001"), make_result(), system="baseline_dense"),
             score_result(
-                make_question(id="q002", pages=(), answer=None, question_type="unanswerable"),
+                make_question(id="q001"), make_result(), system="baseline_dense"
+            ),
+            score_result(
+                make_question(
+                    id="q002", pages=(), answer=None, question_type="unanswerable"
+                ),
                 make_result(answer=ABSTENTION_SENTENCE, abstained=True),
                 system="baseline_dense",
             ),
         ]
-        run = BenchmarkRun(system="baseline_dense", runs=list(runs), latencies=[0.1, 0.3])
+        run = BenchmarkRun(
+            system="baseline_dense", runs=list(runs), latencies=[0.1, 0.3]
+        )
         run.config = build_config_snapshot(
-            RAGConfig.offline(), "baseline_dense", tmp_path / "q.json", tmp_path, 2, None
+            RAGConfig.offline(),
+            "baseline_dense",
+            tmp_path / "q.json",
+            tmp_path,
+            2,
+            None,
         )
         paths = write_results(tmp_path / "out", run)
         return tmp_path / "out", run, paths
@@ -697,7 +751,9 @@ class TestResultStorage:
         directory, run, _ = written
         loaded = load_results(directory)
 
-        assert loaded["config"]["config_fingerprint"] == run.config["config_fingerprint"]
+        assert (
+            loaded["config"]["config_fingerprint"] == run.config["config_fingerprint"]
+        )
         assert loaded["results"]["summary"]["n_questions"] == 2
         assert [r["question_id"] for r in loaded["per_question"]] == ["q001", "q002"]
         assert loaded["per_question"] == json.loads(
@@ -813,8 +869,12 @@ class TestJudgeIsOptional:
 
     @pytest.mark.parametrize(
         "reply",
-        ["no json here", "{not json}", '{"correctness": 7, "faithfulness": 1, '
-         '"citation_correctness": 0}', '{"correctness": 2}'],
+        [
+            "no json here",
+            "{not json}",
+            '{"correctness": 7, "faithfulness": 1, "citation_correctness": 0}',
+            '{"correctness": 2}',
+        ],
     )
     def test_an_unparseable_reply_is_a_recorded_skip(self, reply):
         assert parse_judge_reply(reply).skipped
@@ -831,11 +891,17 @@ class TestJudgeIsOptional:
             name = "fixed"
 
             def generate(self, system_prompt, user_prompt):
-                return '{"correctness": 2, "faithfulness": 2, "citation_correctness": 2}'
+                return (
+                    '{"correctness": 2, "faithfulness": 2, "citation_correctness": 2}'
+                )
 
         judge = LLMJudge(backend=Fixed())
-        judge.annotate(make_question(), make_result(), {"metrics": {"answer": {"correct": 0.0}}})
-        judge.annotate(make_question(), make_result(), {"metrics": {"answer": {"correct": 1.0}}})
+        judge.annotate(
+            make_question(), make_result(), {"metrics": {"answer": {"correct": 0.0}}}
+        )
+        judge.annotate(
+            make_question(), make_result(), {"metrics": {"answer": {"correct": 1.0}}}
+        )
         summary = judge.summary()
         assert summary["judge_comparable_questions"] == 2
         assert summary["judge_deterministic_disagreement_rate"] == pytest.approx(0.5)
@@ -861,7 +927,9 @@ class TestHarnessDoesNotChangeAnswers:
     #: latency that never varied would mean the clock was not being read.
     TIMING_KEYS = frozenset({"retrieval_s", "generation_s", "latency_s"})
 
-    def test_a_harness_run_result_equals_a_bare_ask(self, offline_config, structured_pdf_path):
+    def test_a_harness_run_result_equals_a_bare_ask(
+        self, offline_config, structured_pdf_path
+    ):
         pipeline = DenseRAGPipeline(offline_config)
         pipeline.index(structured_pdf_path)
         question = make_question(id="q001")
@@ -880,7 +948,10 @@ class TestHarnessDoesNotChangeAnswers:
         probed = pipeline.retrieve(question.question, 10)
         instrumented = pipeline.ask(question.question)
         scored = score_result(
-            question, instrumented, system="baseline_dense", retrieved_for_metrics=probed
+            question,
+            instrumented,
+            system="baseline_dense",
+            retrieved_for_metrics=probed,
         )
 
         assert instrumented.answer == bare.answer
@@ -976,7 +1047,9 @@ class TestFullBenchmarkSmokeRun:
 
         summary = run.summary()
         assert summary["n_questions"] == len(questions)
-        assert summary["n_unanswerable"] == sum(1 for q in questions if q.is_unanswerable)
+        assert summary["n_unanswerable"] == sum(
+            1 for q in questions if q.is_unanswerable
+        )
         assert summary["n_retrieval_scored"] == summary["n_answerable"]
         for key in ("recall_at_5", "full_recall_at_5", "mrr_at_10", "accuracy_all"):
             assert summary[key] is not None, key

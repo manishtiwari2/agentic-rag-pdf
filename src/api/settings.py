@@ -37,50 +37,94 @@ class Settings:
 
     def __post_init__(self) -> None:
         if self.retrieval_strategy not in ("agentic", "adaptive"):
-            raise ConfigurationError("RAG_RETRIEVAL_STRATEGY must be agentic or adaptive.")
-        if self.reranker_min_score is not None and not math.isfinite(self.reranker_min_score):
+            raise ConfigurationError(
+                "RAG_RETRIEVAL_STRATEGY must be agentic or adaptive."
+            )
+        if self.reranker_min_score is not None and not math.isfinite(
+            self.reranker_min_score
+        ):
             raise ConfigurationError("RAG_RERANKER_MIN_SCORE must be finite.")
         for origin in self.cors_origins:
             url = urlsplit(origin)
-            if url.scheme not in {"https", "http"} or not url.netloc or origin != f"{url.scheme}://{url.netloc}":
-                raise ConfigurationError("CORS_ORIGINS must contain explicit origins without paths.")
-        for name in ("session_seconds", "storage_bytes", "daily_questions", "max_question_chars",
-                     "job_timeout_s", "job_memory_bytes", "worker_embedding_batch_size"):
+            if (
+                url.scheme not in {"https", "http"}
+                or not url.netloc
+                or origin != f"{url.scheme}://{url.netloc}"
+            ):
+                raise ConfigurationError(
+                    "CORS_ORIGINS must contain explicit origins without paths."
+                )
+        for name in (
+            "session_seconds",
+            "storage_bytes",
+            "daily_questions",
+            "max_question_chars",
+            "job_timeout_s",
+            "job_memory_bytes",
+            "worker_embedding_batch_size",
+        ):
             if getattr(self, name) <= 0:
                 raise ConfigurationError(f"{name.upper()} must be positive.")
         if self.max_figures < 0:
             raise ConfigurationError("MAX_FIGURES must not be negative.")
         if self.model_dtype not in ("auto", "float16", "bfloat16", "float32"):
-            raise ConfigurationError("RAG_MODEL_DTYPE must be auto, float16, bfloat16 or float32.")
+            raise ConfigurationError(
+                "RAG_MODEL_DTYPE must be auto, float16, bfloat16 or float32."
+            )
 
     @classmethod
     def from_env(cls) -> "Settings":
-        required = {name: os.environ.get(name, "") for name in ("DATABASE_URL", "REDIS_URL", "RAG_CODE_VERSION")}
+        required = {
+            name: os.environ.get(name, "")
+            for name in ("DATABASE_URL", "REDIS_URL", "RAG_CODE_VERSION")
+        }
         if not all(value.strip() for value in required.values()):
-            raise ConfigurationError("Set DATABASE_URL, REDIS_URL, and RAG_CODE_VERSION.")
+            raise ConfigurationError(
+                "Set DATABASE_URL, REDIS_URL, and RAG_CODE_VERSION."
+            )
         optional = {}
-        for name in ("session_seconds", "storage_bytes", "daily_questions", "max_question_chars",
-                     "job_timeout_s", "job_memory_bytes", "worker_embedding_batch_size", "max_figures"):
+        for name in (
+            "session_seconds",
+            "storage_bytes",
+            "daily_questions",
+            "max_question_chars",
+            "job_timeout_s",
+            "job_memory_bytes",
+            "worker_embedding_batch_size",
+            "max_figures",
+        ):
             if name.upper() in os.environ:
                 try:
                     optional[name] = int(os.environ[name.upper()])
                 except ValueError as exc:
-                    raise ConfigurationError(f"{name.upper()} must be an integer.") from exc
+                    raise ConfigurationError(
+                        f"{name.upper()} must be an integer."
+                    ) from exc
         floor = os.environ.get("RAG_RERANKER_MIN_SCORE")
         if floor:
             try:
                 optional["reranker_min_score"] = float(floor)
             except ValueError as exc:
-                raise ConfigurationError("RAG_RERANKER_MIN_SCORE must be a number.") from exc
+                raise ConfigurationError(
+                    "RAG_RERANKER_MIN_SCORE must be a number."
+                ) from exc
         return cls(
-            database_url=required["DATABASE_URL"], redis_url=required["REDIS_URL"],
-            code_version=required["RAG_CODE_VERSION"], offline=os.environ.get("RAG_OFFLINE") == "1",
+            database_url=required["DATABASE_URL"],
+            redis_url=required["REDIS_URL"],
+            code_version=required["RAG_CODE_VERSION"],
+            offline=os.environ.get("RAG_OFFLINE") == "1",
             llm_base_url=os.environ.get("LLM_BASE_URL", cls.llm_base_url),
             llm_model=os.environ.get("LLM_MODEL", cls.llm_model),
             llm_api_key=os.environ.get("LLM_API_KEY", ""),
             llm_model_revision=os.environ.get("LLM_MODEL_REVISION", ""),
-            cors_origins=tuple(v.strip() for v in os.environ.get("CORS_ORIGINS", "").split(",") if v.strip()),
-            retrieval_strategy=os.environ.get("RAG_RETRIEVAL_STRATEGY", cls.retrieval_strategy),
+            cors_origins=tuple(
+                v.strip()
+                for v in os.environ.get("CORS_ORIGINS", "").split(",")
+                if v.strip()
+            ),
+            retrieval_strategy=os.environ.get(
+                "RAG_RETRIEVAL_STRATEGY", cls.retrieval_strategy
+            ),
             model_dtype=os.environ.get("RAG_MODEL_DTYPE", cls.model_dtype),
             **optional,
         )
@@ -91,18 +135,32 @@ class Settings:
         generation = replace(config.generation, strict_evidence_budget=True)
         if not self.offline:
             generation = replace(generation, model_id=self.llm_model)
-            embedding = replace(embedding, revision=EMBEDDING_REVISION, dtype=self.model_dtype)
-            reranking = replace(reranking, revision=RERANKER_REVISION, dtype=self.model_dtype)
+            embedding = replace(
+                embedding, revision=EMBEDDING_REVISION, dtype=self.model_dtype
+            )
+            reranking = replace(
+                reranking, revision=RERANKER_REVISION, dtype=self.model_dtype
+            )
         if self.reranker_min_score is not None:
             reranking = replace(reranking, min_score=self.reranker_min_score)
         ingestion = config.ingestion
         if self.max_figures and not self.offline:
-            ingestion = replace(ingestion, parser="docling", max_figures=self.max_figures)
+            ingestion = replace(
+                ingestion, parser="docling", max_figures=self.max_figures
+            )
         # The refinement counterfactual is an extra model call that no user sees (DD-108).
-        agents = replace(config.agents, record_refinement_counterfactual=False)
+        agents = replace(
+            config.agents,
+            record_refinement_counterfactual=False,
+            prefer_rules=not self.offline,
+        )
         return replace(
-            config, ingestion=ingestion, retrieval=replace(config.retrieval, strategy=self.retrieval_strategy),
-            agents=agents, embedding=embedding, generation=generation,
+            config,
+            ingestion=ingestion,
+            retrieval=replace(config.retrieval, strategy=self.retrieval_strategy),
+            agents=agents,
+            embedding=embedding,
+            generation=generation,
             reranking=reranking,
             conflicts=replace(config.conflicts, enabled=True),
         )

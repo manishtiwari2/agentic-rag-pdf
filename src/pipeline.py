@@ -234,6 +234,7 @@ class _RetrieveThenGenerate:
             backend=backend,
             hint_missing_terms=self.config.uses_missing_term_hint,
             table_calculator=self.config.uses_table_calculator,
+            retry_uncited=self.config.agents.prefer_rules,
         )
         self.document: Document | None = None
         self.documents: tuple[Document, ...] = ()
@@ -604,7 +605,9 @@ class HybridRAGPipeline(_RetrieveThenGenerate):
         backend: LLMBackend | None = None,
         captioner: Callable[[bytes], str] | None = None,
     ) -> None:
-        super().__init__(config, embedder=embedder, backend=backend, captioner=captioner)
+        super().__init__(
+            config, embedder=embedder, backend=backend, captioner=captioner
+        )
         self.reranker: Reranker | None = None
         if self.config.uses_reranker:
             self.reranker = reranker or build_reranker(self.config.reranking)
@@ -723,7 +726,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
         embedder: Embedder | None = None,
         captioner: Callable[[bytes], str] | None = None,
     ) -> None:
-        super().__init__(config, reranker, embedder=embedder, backend=backend, captioner=captioner)
+        super().__init__(
+            config, reranker, embedder=embedder, backend=backend, captioner=captioner
+        )
         # One generation model, shared: the LLM agents ask the model the
         # generator already loaded (ARCHITECTURE.md section 21).
         shared = self._generator.backend
@@ -749,7 +754,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
     @property
     def reserved_calls(self) -> int:
         """Calls kept for the generator and an LLM verifier (DD-108)."""
-        return 1 + int(self.verifier is not None and self.config.agents.verifier == "llm")
+        return 1 + int(
+            self.verifier is not None and self.config.agents.verifier == "llm"
+        )
 
     def _affordable(self, kind: str, component, rules, name: str, state: AgentState):
         """``component``, or its rules when its model call would use the ones the answer needs."""
@@ -800,9 +807,19 @@ class AgenticRAGPipeline(HybridRAGPipeline):
         """Plan, retrieve, assess and refine, within the configured caps."""
         agents = self.config.agents
         queries = [question]
+        simple_plan = False
         if self.planner is not None:
-            planner = self._affordable(agents.planner, self.planner, self._rule_planner, "planner", state)
-            plan = planner.plan(question)
+            rule_plan = (
+                self._rule_planner.plan(question) if agents.prefer_rules else None
+            )
+            if rule_plan is not None and not rule_plan.requires_iteration:
+                plan = rule_plan
+                simple_plan = True
+            else:
+                planner = self._affordable(
+                    agents.planner, self.planner, self._rule_planner, "planner", state
+                )
+                plan = planner.plan(question)
             state.planner = plan.to_record()
             state.count(
                 "planner",
@@ -860,9 +877,16 @@ class AgenticRAGPipeline(HybridRAGPipeline):
                 break
 
             can_retrieve_again = self.refiner is not None and iteration < cap
-            controller = self._affordable(
-                agents.evidence_controller, self.evidence_controller, self._rule_controller,
-                "evidence_controller", state,
+            controller = (
+                self._rule_controller
+                if simple_plan
+                else self._affordable(
+                    agents.evidence_controller,
+                    self.evidence_controller,
+                    self._rule_controller,
+                    "evidence_controller",
+                    state,
+                )
             )
             decision = controller.assess(question, queries, context, can_retrieve_again)
             state.count(
@@ -886,6 +910,19 @@ class AgenticRAGPipeline(HybridRAGPipeline):
                 pending = self.refiner.refine(question, decision, issued)  # type: ignore[union-attr]
                 if pending:
                     continue
+            if (
+                agents.prefer_rules
+                and controller is self._rule_controller
+                and context
+                and not decision.missing_numbers
+                and self.verifier is not None
+                and agents.verifier == "llm"
+                and can_spend(self.reserved_calls)
+            ):
+                state.stop_reason = "semantic_check"
+                action = ANSWER
+                break
+            if decision.next_action == RETRIEVE_AGAIN and can_retrieve_again:
                 state.stop_reason = "no_new_query"
                 action = ABSTAIN
                 break
@@ -987,6 +1024,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
             generated = self._generate(question, context, state)
             draft = generated
             if generated.abstained:
+                abstention_source = "generator"
+            elif self.config.agents.prefer_rules and not generated.citations:
+                generated = self._refuse(generated.evidence, "uncited")
                 abstention_source = "generator"
             elif self.verifier is not None:
                 stages.append(STAGE_VERIFICATION)
@@ -1195,8 +1235,14 @@ class AgenticRAGPipeline(HybridRAGPipeline):
                     reason="Code calculated the result from validated table cells",
                 )
             else:
+                evidence = generated.evidence
+                if self.config.agents.prefer_rules:
+                    cited = {
+                        citation.evidence_number for citation in generated.citations
+                    }
+                    evidence = tuple(item for item in evidence if item.number in cited)
                 verification = self.verifier.verify(  # type: ignore[union-attr]
-                    question, generated.answer, generated.evidence
+                    question, generated.answer, evidence
                 )
         except Exception as exc:  # noqa: BLE001 - ARCHITECTURE.md section 24
             verification = unavailable(getattr(self.verifier, "name", "verifier"), exc)
@@ -1277,7 +1323,9 @@ class AgenticRAGPipeline(HybridRAGPipeline):
         ):
             return None
         with unbudgeted():  # DD-108: instrumentation, not part of the answer
-            first = self._generate(question, outcome.first_context, state, diagnostic=True)
+            first = self._generate(
+                question, outcome.first_context, state, diagnostic=True
+            )
             final = (
                 draft
                 if draft is not None
@@ -1383,8 +1431,14 @@ class AdaptiveRAGPipeline(AgenticRAGPipeline):
             # DD-108: no calls are left for a fallback generator and verifier.
             state.stop_reason = "model_call_cap"
             result = self._finish(
-                k, outcome, self._refuse(draft.evidence, reason), state, stages,
-                started=started, retrieved_at=retrieved_at, abstention_source="call_cap",
+                k,
+                outcome,
+                self._refuse(draft.evidence, reason),
+                state,
+                stages,
+                started=started,
+                retrieved_at=retrieved_at,
+                abstention_source="call_cap",
             )
             result.metadata.update(adaptive_path="first_pass", adaptive_reason=reason)
             return result
@@ -1456,5 +1510,11 @@ def build_pipeline(
             f"expected one of {sorted(SYSTEMS)}."
         ) from None
     if issubclass(system, HybridRAGPipeline):
-        return system(config, reranker=reranker, embedder=embedder, backend=backend, captioner=captioner)
+        return system(
+            config,
+            reranker=reranker,
+            embedder=embedder,
+            backend=backend,
+            captioner=captioner,
+        )
     return system(config, embedder=embedder, backend=backend, captioner=captioner)
