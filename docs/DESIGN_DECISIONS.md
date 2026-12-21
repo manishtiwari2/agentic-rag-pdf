@@ -4695,6 +4695,14 @@ renderer only: it cannot add a summary sentence or group items.
 **How it is checked.** `tests/test_generation.py` pins the new rules and the
 kept guards. `tests/test_interactive_answers.py` checks that formatting a bullet
 answer with a bold label keeps the label and the marker. Real-model quality is
-not yet measured: the local Qwen replay was skipped (no Ollama, no résumé PDF in
-the repo). The Colab T4 run of the 7 live questions decides whether the change
-stays; if it fails, the change is discarded and logged in `docs/ai/BUGS.md`.
+measured offline: the local Qwen replay was skipped (no Ollama, no résumé PDF in
+the repo). The Colab T4 run on tag `v1.2-answer-style` (2026-12-21, same résumé)
+passed. Coursework, GPA, achievements, projects and skills were all cited. The
+two unanswerable questions still refused. "Format the previous response" ran
+with no model call and kept its citations. The facts in the skills answer
+(GPA, university, LeetCode counts, scholarship dates) were checked against the
+PDF by hand. The 100% scholarship stayed on one foundation (bug 26 did not
+show in this one run). Each answer took about 3 seconds or less; exact times
+were not recorded. Limit: the model rarely starts with the one direct sentence.
+It groups items with labels and one marker per line, but the opening sentence
+is not reliable on this model.
