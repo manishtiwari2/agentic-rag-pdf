@@ -41,7 +41,7 @@ GPU_RUNNER = HERE / "gpu_benchmark_run.ipynb"
 KAGGLE_RUNNER = HERE / "kaggle_benchmark.ipynb"
 COLAB_DEMO = HERE / "colab_demo.ipynb"
 #: The release tag. The Kaggle run and the Colab demo both clone it (DD-034).
-KAGGLE_REF = "v1.0-final"
+KAGGLE_REF = "v1.1-demo"
 #: The Docling requirement of pyproject.toml and the Ollama version of docker-compose.yml.
 DOCLING_SPEC = "docling>=2.157,<3"
 OLLAMA_VERSION = "0.40.19"
