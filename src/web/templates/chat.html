@@ -1,66 +1,96 @@
 {% extends "base.html" %}
 {% block title %}Chat{% endblock %}
+{% block bodyclass %}chat-page{% endblock %}
+{% block layout %}chat-layout{% endblock %}
 {% block content %}
-<div class="page-heading"><div><h1>Chat with your documents</h1><p>Ask about selected versions and review the source pages.</p></div>
-  <a class="button" href="/chat">New chat</a>
-</div>
-<div class="chat-grid">
-  <aside class="stack" aria-label="Chat settings">
-    <section class="card sources">
-      <h2 id="sources-heading">Sources</h2>
-      <fieldset form="question-form" aria-labelledby="sources-heading">
-        {% for document in documents %}
-        <div class="source-group">
-          <h3>{{ document.name }}</h3>
-          {% for version in document.versions | reverse %}
-          <label class="checkbox"><input type="checkbox" name="version_ids" value="{{ version.id }}" form="question-form"
-            {% if version.id == selected or (not selected and loop.first) %}checked{% endif %}>
-            {{ version.version.date or "Undated" }}{% if version.version.label %} · {{ version.version.label }}{% endif %}
-            <small>{{ version.page_count }} pg</small>
-          </label>
-          {% endfor %}
-        </div>
-        {% else %}<p class="help">No PDFs ready. <a href="/library">Upload a document</a>.</p>{% endfor %}
-      </fieldset>
-    </section>
-    <section class="card">
-      <h2>Chat history</h2>
-      {% if chats %}<ul id="chat-list" class="chat-list">
-        {% for chat in chats %}<li><a href="/chat?chat_id={{ chat.id }}"{% if chat.id == chat_id %} aria-current="page"{% endif %}>{{ chat.title }}</a></li>{% endfor %}
-      </ul>{% else %}<ul id="chat-list" class="chat-list"></ul><p class="help" id="no-chats">No saved chats.</p>{% endif %}
-    </section>
+<div class="chat-shell">
+  <aside class="sidebar" id="sidebar" aria-label="Chats">
+    <a class="button primary new-chat" href="/chat" id="new-chat" data-tip="New chat · Alt+N" aria-keyshortcuts="Alt+N Control+Shift+O"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New chat</a>
+    <h2 class="side-title" id="history-heading">Chat history</h2>
+    <ul id="chat-list" class="chat-list" aria-labelledby="history-heading">
+      {% for chat in chats %}<li><a href="/chat?chat_id={{ chat.id }}"{% if chat.id == chat_id %} aria-current="page"{% endif %}>{{ chat.title }}</a></li>{% endfor %}
+    </ul>
+    {% if not chats %}<p class="help" id="no-chats">No saved chats.</p>{% endif %}
   </aside>
-  <section class="card conversation" aria-label="Conversation">
+  <section class="conversation" id="conversation" aria-label="Conversation">
+    <div class="convo-head">
+      <button type="button" class="icon-button" id="menu-toggle" aria-label="Chats and history" aria-expanded="false" aria-controls="sidebar"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <span class="convo-title">local-agent-pdf</span>
+    </div>
     <div id="messages" class="messages" role="log" aria-label="Messages" aria-live="polite">
       {% for message in messages %}
-      <article class="message message-{{ message.role }}">
-        <h3>{{ "You" if message.role == "user" else "Answer" }}</h3>
-        <p class="message-text">{{ message.content }}</p>
+      {% if message.role == "user" %}
+      <article class="message message-user"><p class="message-text">{{ message.content }}</p></article>
+      {% else %}
+      <article class="message message-assistant">
+        <p class="msg-label">local-agent-pdf</p>
+        <div class="message-text" data-render>{{ message.content }}</div>
         {% if message.citations %}
         <div class="citations" aria-label="Source pages">
           {% for citation in message.citations %}{% for page in citation.pages %}
-          <a href="/citations/{{ citation.document_id }}/{{ citation.chunk_id|urlencode }}/pages/{{ page }}" target="_blank" rel="noopener">[{{ citation.marker }}] Page {{ page }}</a>
+          <a class="chip" data-marker="{{ citation.marker }}" href="/citations/{{ citation.document_id }}/{{ citation.chunk_id|urlencode }}/pages/{{ page }}" target="_blank" rel="noopener">[{{ citation.marker }}] Page {{ page }}</a>
           {% endfor %}{% endfor %}
         </div>
         {% endif %}
-        {% if message.request_id %}
-        <div class="feedback" role="group" aria-label="Rate this answer" data-request-id="{{ message.request_id }}">
-          <button type="button" data-rating="up" aria-pressed="{{ 'true' if message.rating == 'up' else 'false' }}">Helpful</button>
-          <button type="button" data-rating="down" aria-pressed="{{ 'true' if message.rating == 'down' else 'false' }}">Not helpful</button>
+        <div class="actions-row">
+          <button type="button" class="icon-button" data-copy aria-label="Copy answer"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-label" aria-hidden="true"></span></button>
+          {% if message.request_id %}
+          <div class="feedback" role="group" aria-label="Rate this answer" data-request-id="{{ message.request_id }}">
+            <button type="button" class="icon-button" data-rating="up" aria-label="Helpful" aria-pressed="{{ 'true' if message.rating == 'up' else 'false' }}"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
+            <button type="button" class="icon-button" data-rating="down" aria-label="Not helpful" aria-pressed="{{ 'true' if message.rating == 'down' else 'false' }}"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+          </div>
+          {% endif %}
         </div>
-        {% endif %}
       </article>
-      {% else %}<div class="empty chat-empty" id="empty-chat"><h2>Start a conversation</h2><p>Select source versions and ask a question.</p></div>{% endfor %}
-    </div>
-    <form id="question-form" class="composer" method="post" data-chat-id="{{ chat_id or '' }}">
-      <label for="question">Question</label>
-      <textarea id="question" name="question" rows="2" maxlength="{{ max_question_chars }}"
-                placeholder="What do the documents say about…?" required {% if not documents %}disabled{% endif %}></textarea>
-      <div class="composer-footer">
-        <p class="error" role="alert" data-error hidden></p>
-        <button type="submit" class="primary" {% if not documents %}disabled{% endif %}>Ask</button>
+      {% endif %}
+      {% else %}
+      <div class="empty-chat" id="empty-chat">
+        <h2>What would you like to know?</h2>
+        <p>Pick your sources, ask a question, and check the cited pages.</p>
+        <div class="starters">
+          <button type="button" data-starter="Summarize this document">Summarize this document</button>
+          <button type="button" data-starter="What are the key points?">What are the key points?</button>
+          <button type="button" data-starter="List the main dates and numbers">List the main dates and numbers</button>
+        </div>
       </div>
+      {% endfor %}
+    </div>
+    <div id="upload-cards" class="upload-cards" aria-live="polite" data-limit="{{ upload_limit }}"></div>
+    <form id="question-form" class="composer" method="post" data-chat-id="{{ chat_id or '' }}">
+      <div class="composer-box">
+        <div class="chips-row">
+          <ul id="source-chips" class="chips" aria-label="Selected sources"></ul>
+          <div class="popover-wrap">
+            <button type="button" class="chip-button" id="sources-toggle" aria-expanded="false" aria-controls="sources-popover"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Sources</button>
+            <div id="sources-popover" class="popover" role="group" aria-label="Sources" hidden>
+              <fieldset form="question-form" id="sources-list" aria-label="Source versions">
+                {% include "sources.html" %}
+              </fieldset>
+              <p class="help">Select between 1 and 20 versions.</p>
+            </div>
+          </div>
+        </div>
+        <label for="question" class="sr-only">Question</label>
+        <textarea id="question" name="question" rows="1" maxlength="{{ max_question_chars }}"
+                  placeholder="Ask about your documents…" required></textarea>
+        <div class="composer-tools">
+          <button type="button" class="icon-button" id="attach" aria-label="Upload a PDF"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <input type="file" id="chat-pdf" accept="application/pdf,.pdf" hidden>
+          <span class="hint" id="send-hint">Ctrl + Enter to send</span>
+          <button type="submit" class="send" id="send" aria-label="Send question" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+        </div>
+      </div>
+      <p class="error" role="alert" data-error hidden></p>
     </form>
+    <div class="drop-overlay" id="drop-overlay" hidden><p>Drop a PDF to add it as a source</p></div>
   </section>
+  <aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-heading" hidden>
+    <div class="panel-head">
+      <h2 id="panel-heading">Cited source</h2>
+      <button type="button" class="icon-button" id="panel-close" aria-label="Close source panel"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="panel-body" id="panel-body" tabindex="-1"></div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
 </div>
 {% endblock %}

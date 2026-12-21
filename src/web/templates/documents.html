@@ -3,17 +3,17 @@
 <article class="document">
   <div class="document-header">
     <div><h3>{{ document.name }}</h3><p class="help">{{ document.versions|length }} {{ "version" if document.versions|length == 1 else "versions" }}</p></div>
-    <button type="button" class="quiet" data-delete="{{ document.id }}" data-name="{{ document.name }}">Delete</button>
+    <button type="button" class="icon-button quiet" data-delete="{{ document.id }}" data-name="{{ document.name }}" aria-label="Delete {{ document.name }}"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
   </div>
   <ul class="version-list">
     {% for version in document.versions | reverse %}
     <li>
       <span>
-        {{ version.version.date or "Undated" }}{% if version.version.label %} · {{ version.version.label }}{% endif %}
-        <span class="muted"> · {{ version.page_count }} {{ "page" if version.page_count == 1 else "pages" }}</span>
+        <span class="pill">{{ version.version.date or "Undated" }}{% if version.version.label %} · {{ version.version.label }}{% endif %}</span>
+        <span class="muted">{{ version.page_count }} {{ "page" if version.page_count == 1 else "pages" }}</span>
       </span>
-      <span class="actions"><a href="/documents/{{ document.id }}/versions/{{ version.id }}/pdf" target="_blank" rel="noopener">PDF</a>
-      <a href="/chat?version={{ version.id }}">Ask</a></span>
+      <span class="actions"><a class="button small" href="/documents/{{ document.id }}/versions/{{ version.id }}/pdf" target="_blank" rel="noopener">PDF</a>
+      <a class="button small primary" href="/chat?version={{ version.id }}">Ask</a></span>
     </li>
     {% endfor %}
   </ul>

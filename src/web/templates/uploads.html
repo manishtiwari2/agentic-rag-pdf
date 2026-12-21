@@ -8,7 +8,7 @@
     <div><strong>{{ job.filename or "PDF upload" }}</strong>
       <p class="job-time">{{ job.created_at.strftime("%d %b, %H:%M") }} UTC</p>
     </div>
-    <span class="job-status status-{{ job.status }}">{{ names[job.status] }}</span>
+    <span class="pill status-{{ job.status }}">{% if job.status == "running" %}<span class="spinner" aria-hidden="true"></span>{% endif %}{{ names[job.status] }}</span>
     {% if job.error_code %}
     <p class="help job-error">{{ {
       "invalid_pdf":"The PDF could not be accepted.",
@@ -19,7 +19,7 @@
       "job_memory_limit":"Indexing exceeded its memory limit.",
       "document_missing":"This document no longer exists."
     }.get(job.error_code, "Indexing failed. Try uploading again.") }}
-      {% if job.can_retry %}<button type="button" class="quiet" data-retry="{{ job.id }}">Retry</button>{% endif %}</p>
+      {% if job.can_retry %}<button type="button" class="small" data-retry="{{ job.id }}">Retry</button>{% endif %}</p>
     {% endif %}
   </div>
   {% else %}

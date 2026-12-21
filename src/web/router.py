@@ -93,6 +93,15 @@ def upload_targets(request: Request):
                  documents=request.app.state.library.list_documents(account.user_id))
 
 
+@router.get("/fragments/sources")
+def source_fragment(request: Request, selected: UUID | None = None):
+    account = _account(request)
+    if account is None:
+        return _sign_in(request)
+    return _page(request, "sources.html", account, selected=selected,
+                 documents=request.app.state.library.list_documents(account.user_id))
+
+
 @router.get("/chat")
 def chat_page(request: Request, chat_id: UUID | None = None, version: UUID | None = None):
     account = _account(request)
@@ -106,15 +115,11 @@ def chat_page(request: Request, chat_id: UUID | None = None, version: UUID | Non
     return _page(
         request, "chat.html", account, active="chat", documents=documents, selected=version,
         chats=state.history.list_chats(account.user_id), chat_id=chat_id, messages=messages,
-        max_question_chars=state.max_question_chars,
+        max_question_chars=state.max_question_chars, upload_limit=state.library.config.ingestion.max_upload_mb,
     )
 
 
-@router.get("/citations/{version_id}/{chunk_id}/pages/{number}", name="cited_page")
-def cited_page(request: Request, version_id: UUID, chunk_id: str, number: int):
-    account = _account(request)
-    if account is None:
-        return _sign_in(request)
+def _cited_context(request: Request, account: Identity, version_id: UUID, chunk_id: str, number: int) -> dict:
     source = request.app.state.library.citation_source(account.user_id, version_id, chunk_id, number)
     preview, highlighted = "", False
     try:
@@ -122,7 +127,24 @@ def cited_page(request: Request, version_id: UUID, chunk_id: str, number: int):
         preview = b64encode(png).decode("ascii")
     except PDFReadError:
         logging.getLogger(__name__).warning("Could not render cited PDF page %s", number)
-    return _page(
-        request, "citation.html", account, source=source, version_id=version_id,
-        chunk_id=chunk_id, number=number, preview=preview, highlighted=highlighted,
-    )
+    return {
+        "source": source, "version_id": version_id, "chunk_id": chunk_id, "number": number,
+        "preview": preview, "highlighted": highlighted,
+    }
+
+
+@router.get("/citations/{version_id}/{chunk_id}/pages/{number}", name="cited_page")
+def cited_page(request: Request, version_id: UUID, chunk_id: str, number: int):
+    account = _account(request)
+    if account is None:
+        return _sign_in(request)
+    return _page(request, "citation.html", account, **_cited_context(request, account, version_id, chunk_id, number))
+
+
+@router.get("/fragments/citations/{version_id}/{chunk_id}/pages/{number}")
+def citation_fragment(request: Request, version_id: UUID, chunk_id: str, number: int):
+    account = _account(request)
+    if account is None:
+        return _sign_in(request)
+    return _page(request, "citation_body.html", account,
+                 **_cited_context(request, account, version_id, chunk_id, number), panel=True)

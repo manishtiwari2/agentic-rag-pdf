@@ -5,16 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf }}">
   <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"historyCacheSize":0}'>
-  <title>{% block title %}{% endblock %} · PDF RAG</title>
+  <title>{% block title %}{% endblock %} · local-agent-pdf</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/app.css">
   <script defer src="/assets/htmx-2.0.11.min.js"></script>
   <script defer src="/assets/app.js"></script>
 </head>
-<body>
+<body class="{% block bodyclass %}{% endblock %}">
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 11v9H4v-9zM7 11l4-7c1.4 0 2.2 1 2 2.4L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 6.5A2 2 0 0 1 17.9 19H7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M17 13V4h3v9zM17 13l-4 7c-1.4 0-2.2-1-2-2.4l.4-2.6H5a2 2 0 0 1-2-2.3l1.2-6.5A2 2 0 0 1 6.1 5H17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
   <a class="skip" href="#main">Skip to content</a>
   <header class="topbar">
-    <div class="shell topbar-inner">
-      <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">P</span> PDF RAG</a>
+    <div class="topbar-inner">
+      <a href="/" class="brand"><span class="brand-mark" aria-hidden="true"></span>local-agent-pdf</a>
       {% if account %}
       <nav aria-label="Workspace">
         <a href="/library"{% if active == 'library' %} aria-current="page"{% endif %}>Library</a>
@@ -29,7 +42,7 @@
       {% endif %}
     </div>
   </header>
-  <main id="main" class="shell {% block layout %}{% endblock %}">
+  <main id="main" class="{% block layout %}shell{% endblock %}">
     <p id="session-error" class="error" role="alert" hidden></p>
     {% block content %}{% endblock %}
   </main>
