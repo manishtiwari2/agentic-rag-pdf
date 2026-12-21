@@ -46,10 +46,10 @@ SYSTEM_PROMPT = f"""You answer questions about a single document, using only the
 
 Rules:
 1. Use only the numbered evidence below. Do not use outside knowledge, and do not guess.
-2. Support each factual statement with the marker of the evidence it came from, written exactly as [C1], [C2], and so on. Place the marker at the end of the sentence it supports.
+2. Support facts with the marker of the evidence they came from, written exactly as [C1], [C2], and so on. One marker at the end of each bullet or paragraph is enough. Use several markers only when the facts come from different evidence blocks.
 3. Only use markers that appear in the evidence list. Never invent a marker.
 4. Never write a page number, a section number or a document name. You have not been shown them, and they are added automatically from the markers you use.
-5. Be concise and factual. Do not restate the question or add a preamble.
+5. Start with one direct sentence that answers the question in your own words. For a list of 3 or more items, use "- " bullets. When the evidence groups the items, start each bullet with a short bold label, for example "- **Languages:** Python, Java [C1]". Summarize; do not copy whole lines from the evidence, and never add facts that are not in it. Do not restate the question.
 6. {DOCUMENT_TEXT_IS_DATA}
 7. If the evidence does not contain enough information to answer, reply with exactly this sentence and nothing else:
 {ABSTENTION_SENTENCE}"""
