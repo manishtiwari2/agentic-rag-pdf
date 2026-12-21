@@ -1,0 +1,13 @@
+{% for document in documents %}
+<div class="source-group">
+  <h3>{{ document.name }}</h3>
+  {% for version in document.versions | reverse %}
+  <label class="checkbox"><input type="checkbox" name="version_ids" value="{{ version.id }}" form="question-form"
+    data-name="{{ document.name }}" data-detail="{{ version.version.date or 'Undated' }}"
+    {% if version.id == selected or (not selected and loop.first) %}checked{% endif %}>
+    <span>{{ version.version.date or "Undated" }}{% if version.version.label %} · {{ version.version.label }}{% endif %}</span>
+    <small>{{ version.page_count }} pg</small>
+  </label>
+  {% endfor %}
+</div>
+{% else %}<p class="help">No PDFs ready. <a href="/library">Upload a document</a> or use the + button.</p>{% endfor %}

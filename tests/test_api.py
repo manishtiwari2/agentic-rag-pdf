@@ -772,6 +772,30 @@ def test_web_pages_use_saved_passages_and_escape_stored_content(settings, engine
         assert other.get(f"/chat?chat_id={chat_id}").status_code == 404
 
 
+def test_chat_fragments_serve_the_owner_only_and_old_answers_are_marked_for_rendering(settings, engine):
+    with client(settings, engine) as browser, client(settings, engine) as other:
+        assert browser.get("/fragments/sources", headers={"HX-Request": "true"}).headers["HX-Redirect"] == "/login"
+        assert browser.get("/fragments/sources", follow_redirects=False).status_code == 303
+        csrf = sign_in(browser)
+        sign_in(other)
+        owner = UUID(browser.get("/auth/me").json()["user_id"])
+        version = browser.app.state.library.ingest(owner, PDF, "report.pdf")
+        sources = browser.get("/fragments/sources", params={"selected": str(version.id)})
+        assert sources.status_code == 200 and f'value="{version.id}"' in sources.text and "checked" in sources.text
+        assert str(version.id) not in other.get("/fragments/sources").text
+        response = browser.post("/ask", headers=csrf, json={"question": QUESTION, "version_ids": [str(version.id)]})
+        answer = question_events(response)[-1][1]
+        citation = answer["citations"][0]
+        path = f"{version.id}/{citation['chunk_id']}/pages/{citation['pages'][0]}"
+        panel = browser.get(f"/fragments/citations/{path}")
+        assert panel.status_code == 200 and "<html" not in panel.text and "Cited passage" in panel.text
+        assert "with the cited text highlighted" in panel.text and "Open in new tab" in panel.text
+        assert other.get(f"/fragments/citations/{path}").status_code == 404
+        assert browser.get(f"/fragments/citations/{version.id}/foreign/pages/1").status_code == 404
+        chat = browser.get(f"/chat?chat_id={answer['chat_id']}")
+        assert "data-render" in chat.text and "data-marker=" in chat.text
+
+
 def test_thumbs_rating_is_tied_to_the_request_and_its_owner(settings, engine):
     with client(settings, engine) as alice, client(settings, engine) as bob:
         alice_token, bob_token = sign_in(alice), sign_in(bob)

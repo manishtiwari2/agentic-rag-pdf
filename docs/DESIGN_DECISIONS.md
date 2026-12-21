@@ -4632,3 +4632,41 @@ list needed the citation retry and verification, taking 35.46 seconds with a
 warm prompt cache. Formatting took under 0.01 seconds and kept its citations.
 These are single local runs with different prompt cache histories. The live T4
 still needs to be checked.
+
+
+## DD-115. UI refresh "Ink & highlighter"
+
+**Decision.** The web UI is redesigned and renamed "local-agent-pdf". The palette
+is paper (`#FAF7F0`), ink navy (`#1B2A41`) and an amber highlighter. Citation chips look
+like a highlighter mark. The chat page is a full-height layout with a history
+sidebar, a fixed composer, source chips with a popover, upload from the chat
+(button and drag and drop), starter questions, a typing indicator, and a side
+panel for cited pages. The panel loads a new fragment,
+`/fragments/citations/{version}/{chunk}/pages/{n}`, that shares its template
+with the full citation page. `/fragments/sources` re-renders the source list
+after an upload. Answers are rendered by a small DOM-only renderer in `app.js`
+(lists, bold, labels, `[C1]` chips; a marker shared by every line of a block is
+shown once). It never uses `innerHTML` for text from the model. The CSP, the
+answer logic, the prompts and the citation resolution are unchanged. No new
+package, no build step, no CDN and no web font.
+
+**Why.** The old page was a plain form with a large heading, a green theme and
+answers as one block of text. Readers could not tell which line a citation
+belonged to, could not upload without leaving the chat, and could not see the
+cited page next to the answer. Amber on navy gives good contrast (WCAG AA) and
+fits the product idea of marking the evidence in the page.
+
+**Alternatives.** Keep the green theme and only fix the layout. Teal and coral,
+or violet and mint: both look more like a generic AI product and give less
+natural meaning to a "highlighted" citation. Use a front-end framework or
+Markdown library: rejected because of the no-build, no-new-package and CSP rules.
+
+**How it is checked.** `tests/test_api.py` keeps the old page texts and adds
+tests for the two new fragments (owner only, signed-out redirect) and for the
+`data-render` marks on saved answers. A headless Chrome run
+(1440 px and 375 px) signed in, uploaded a PDF in the library and in the chat,
+sent with Ctrl+Enter, rendered a list answer, opened and closed the side panel
+with the keyboard, copied the answer and checked there is no sideways scroll.
+The console showed no CSP errors. The model call was stubbed in that run (the
+CPU model is too slow). Text contrast for the main palette pairs is 5.0:1 or
+more (WCAG AA).
