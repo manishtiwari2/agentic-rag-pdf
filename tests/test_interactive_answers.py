@@ -103,6 +103,14 @@ def test_formatting_previous_answer_preserves_the_citation_without_model_calls(
     assert len(model.calls) == before
 
 
+def test_formatting_keeps_bold_labels_of_a_bullet_answer(tmp_path):
+    model = Model("The skills are listed below. [C1]\n- **Languages:** Python, Java [C1]")
+    session = ChatSession(resume_pipeline(tmp_path, model))
+    session.ask("what are the skills")
+    result = session.ask("format the previous response in better manner")
+    assert "• **Languages:** Python, Java [C1]" in result.answer
+
+
 def test_standalone_follow_up_does_not_call_rewriter():
     model = Model("wrong rewrite")
     question = "what are the projects user have built"

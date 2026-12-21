@@ -4670,3 +4670,31 @@ with the keyboard, copied the answer and checked there is no sideways scroll.
 The console showed no CSP errors. The model call was stubbed in that run (the
 CPU model is too slow). Text contrast for the main palette pairs is 5.0:1 or
 more (WCAG AA).
+
+
+## DD-116. Ask for a readable answer with fewer markers
+
+**Decision.** `SYSTEM_PROMPT` rules 2 and 5 change. The answer starts with one
+direct sentence in the model's own words. A list of 3 or more items uses `- `
+bullets, with a short bold label when the evidence groups the items. One marker
+at the end of each bullet or paragraph is enough; several markers are used only
+when the facts come from different evidence blocks. The model must summarize,
+not copy lines, and never add facts. The refusal sentence, `DOCUMENT_TEXT_IS_DATA`
+and the ban on page numbers are unchanged. `citations.py`, the "format previous
+answer" path and the UI are unchanged.
+
+**Why.** For "what are candidate skills" on a one-page résumé, the answer pasted
+the résumé lines and ended every line with `[C1]`. Rule 2 asked for a marker
+after every sentence and rule 5 asked for brevity, so the model copied short
+lines.
+
+**Alternatives.** Post-process the answer in code to merge markers: it would hide
+a prompt problem and could move a marker away from its fact. Change the
+renderer only: it cannot add a summary sentence or group items.
+
+**How it is checked.** `tests/test_generation.py` pins the new rules and the
+kept guards. `tests/test_interactive_answers.py` checks that formatting a bullet
+answer with a bold label keeps the label and the marker. Real-model quality is
+not yet measured: the local Qwen replay was skipped (no Ollama, no résumé PDF in
+the repo). The Colab T4 run of the 7 live questions decides whether the change
+stays; if it fails, the change is discarded and logged in `docs/ai/BUGS.md`.

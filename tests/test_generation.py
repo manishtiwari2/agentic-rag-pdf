@@ -90,6 +90,13 @@ class TestPrompt:
     def test_system_prompt_names_the_canonical_refusal(self):
         assert ABSTENTION_SENTENCE in SYSTEM_PROMPT
 
+    def test_system_prompt_keeps_its_guards_and_asks_for_a_readable_answer(self):
+        assert DOCUMENT_TEXT_IS_DATA in SYSTEM_PROMPT
+        assert "Never write a page number" in SYSTEM_PROMPT
+        assert "One marker at the end of each bullet or paragraph" in SYSTEM_PROMPT
+        assert "direct sentence" in SYSTEM_PROMPT
+        assert '"- " bullets' in SYSTEM_PROMPT
+
     def test_every_backend_call_sends_a_guarded_system_prompt(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         found = set()
