@@ -7,6 +7,7 @@ from time import sleep
 
 from httpx import Timeout, TransportError
 from openai import APIConnectionError, APIError, APIStatusError, OpenAI
+from openai.types.chat import ChatCompletionContentPartParam
 
 from ..config import GenerationConfig
 from ..deadlines import remaining_seconds, run_bounded
@@ -17,7 +18,7 @@ from ..generation.prompts import FIGURE_SYSTEM_PROMPT, FIGURE_USER_PROMPT
 _IMAGE_TYPES = {b"\x89PNG\r\n\x1a\n": "image/png", b"\xff\xd8\xff": "image/jpeg"}
 
 
-def _with_image(text: str, image: bytes) -> list[dict]:
+def _with_image(text: str, image: bytes) -> list[ChatCompletionContentPartParam]:
     mime = next(
         (m for magic, m in _IMAGE_TYPES.items() if image.startswith(magic)), None
     )
@@ -53,7 +54,11 @@ class RemoteBackend:
             lambda: self._generate(system_prompt, content),
         )
 
-    def _generate(self, system_prompt: str, user_content: str | list[dict]) -> str:
+    def _generate(
+        self,
+        system_prompt: str,
+        user_content: str | list[ChatCompletionContentPartParam],
+    ) -> str:
         for attempt in range(3):
             try:
                 remaining = remaining_seconds()

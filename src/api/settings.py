@@ -3,6 +3,7 @@
 import math
 import os
 from dataclasses import dataclass, replace
+from typing import Literal, cast
 from urllib.parse import urlsplit
 
 from ..config import EmbeddingConfig, RAGConfig
@@ -135,12 +136,12 @@ class Settings:
         generation = replace(config.generation, strict_evidence_budget=True)
         if not self.offline:
             generation = replace(generation, model_id=self.llm_model)
-            embedding = replace(
-                embedding, revision=EMBEDDING_REVISION, dtype=self.model_dtype
+            # __post_init__ already rejected any other value.
+            dtype = cast(
+                Literal["auto", "float16", "bfloat16", "float32"], self.model_dtype
             )
-            reranking = replace(
-                reranking, revision=RERANKER_REVISION, dtype=self.model_dtype
-            )
+            embedding = replace(embedding, revision=EMBEDDING_REVISION, dtype=dtype)
+            reranking = replace(reranking, revision=RERANKER_REVISION, dtype=dtype)
         if self.reranker_min_score is not None:
             reranking = replace(reranking, min_score=self.reranker_min_score)
         ingestion = config.ingestion
