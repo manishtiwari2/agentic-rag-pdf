@@ -19,7 +19,7 @@ Pass rate: 87.1% of Pass + Fail. 83.2% of all 179.
 - `AUTH07` and `PERF04` used shortcuts. Load and recovery cases ran through the API, not the browser.
 
 ## How to read the passes
-- Answer tests ran with the model already loaded. A cold model fails (bug 28).
+- Answer tests ran with the model already loaded. A cold model fails (bug 41).
 - A citation range such as "pages 1-2" counts as Pass if it includes the right page (bug 29).
 - Several cases passed only after restarting `api` and `worker` to free memory.
 - Most accuracy cases ran through the API. Result text in `test-cases.csv` says API or UI.
@@ -27,7 +27,7 @@ Pass rate: 87.1% of Pass + Fail. 83.2% of all 179.
 ## Bugs
 | Severity | Bugs |
 |---|---|
-| Critical | 28 cold model times out; 31 model killed for lack of memory; 38 `api` killed at its 2.5 GB limit |
+| Critical | 41 cold model times out; 31 model killed for lack of memory; 38 `api` killed at its 2.5 GB limit |
 | High | 32 refuses answerable questions; 33 wrong fact from a table; 36 false "sources disagree"; 37 identifier missing from answer |
 | Medium | 34 rotated page not found; 35 white-on-dark-curve text not found; 39 chat does not keep its selected sources |
 | Low | 29 citation page ranges; 30 vague upload errors; 40 source list covers its own button on mobile |
@@ -36,7 +36,7 @@ Pass rate: 87.1% of Pass + Fail. 83.2% of all 179.
 | Bugs | Cause | Certainty |
 |---|---|---|
 | 31, 38 | Docker has 7.6 GB. `api` (1.9-2.5) + model (about 3.4) + `worker` (up to 1.6) do not fit. Container limits add up to 10.75 GB. | Measured |
-| 28 | Loading the model takes 13-350 s. The call limit is 60 s. The model unloads after 5 idle minutes. | Measured |
+| 41 | Loading the model takes 13-350 s. The call limit is 60 s. The model unloads after 5 idle minutes. | Measured |
 | 30, 29 | One generic error message; citations use the whole chunk's pages. | From code |
 | 32-37 | Model or pipeline behaviour. | Not confirmed |
 
@@ -59,7 +59,7 @@ Load (10 GB): small file Ready in 4 s; answers 7-9 s; question during a 199-page
 
 ## Fix before 27 Dec, in this order
 1. Memory: keep Docker at 10 GB (now set in `.wslconfig`), find why `api` holds 2 GB, and set limits that fit (31, 38).
-2. Keep the model loaded (`OLLAMA_KEEP_ALIVE=-1`), load it at startup, and do not report ready until it is loaded (28).
+2. Keep the model loaded (`OLLAMA_KEEP_ALIVE=-1`), load it at startup, and do not report ready until it is loaded (41).
 3. Fix the false "sources disagree" (36). It breaks multi-file questions.
 4. Look into over-refusals (32), the missing identifier (37) and the table error (33).
 5. Then 39, 34, 35, 30, 29, 40.

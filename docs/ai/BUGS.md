@@ -5,9 +5,10 @@ Type: bug, AI mistake (hallucinated or wrong AI output), or regression.
 
 | # | Date | Type | What happened | Where | Status |
 |---|---|---|---|---|---|
-| 38 | 2026-12-22 | bug | Critical. The `api` container is OOM-killed (exit 137, 2.5 GiB limit) under normal use and restarts; open requests and answer streams are cut. Seen 4 times (also during browser chat tests); one time on a question right after uploading `01MiB.pdf`, with about 2.3 GiB already in use. | `docker-compose.laptop.yml` memory limit; memory held by the API process | Open. Cause of the growth not confirmed. |
-| 39 | 2026-12-22 | bug | Medium. Reopening a chat ticks every document, not the chat's sources. Steps below. | `src/web/templates/sources.html` | Open. |
+| 41 | 2026-12-22 | bug | Critical. Laptop Compose: the first questions after 5 idle minutes all fail with "Model call timed out". See detail below. | `docker-compose.yml`, `src/config.py:386`, `src/api/llm.py:70` | Open |
 | 40 | 2026-12-22 | bug | Low. On mobile and 200% zoom the source list covers the Sources button. Steps below. | chat page | Open. |
+| 39 | 2026-12-22 | bug | Medium. Reopening a chat ticks every document, not the chat's sources. Steps below. | `src/web/templates/sources.html` | Open. |
+| 38 | 2026-12-22 | bug | Critical. The `api` container is OOM-killed (exit 137, 2.5 GiB limit) under normal use and restarts; open requests and answer streams are cut. Seen 4 times (also during browser chat tests); one time on a question right after uploading `01MiB.pdf`, with about 2.3 GiB already in use. | `docker-compose.laptop.yml` memory limit; memory held by the API process | Open. Cause of the growth not confirmed. |
 | 37 | 2026-12-22 | bug | High. Asked which identifier is on a passage, the answer says "is [C1]" with the identifier missing (PG005, PG010, PG025; citations are correct). | `src/generation/` (prompt or model output) | Open. Cause not confirmed. |
 | 36 | 2026-12-22 | bug | High. Different items are reported as "sources disagree" (SITE-01 101 kg vs SITE-02 102 kg), so a multi-file question is refused (B02, B03). | `src/agents/conflict.py` or the conflict check | Open. |
 | 35 | 2026-12-22 | bug | Medium. Visible white text on a dark curve is not found; the app refuses (SEC13). The dark box and photo cases work. | hidden-text filter in `src/parsing/` | Open. Cause not confirmed. |
@@ -17,7 +18,7 @@ Type: bug, AI mistake (hallucinated or wrong AI output), or regression.
 | 31 | 2026-12-22 | bug | Critical. Laptop Compose: Ollama's model process was killed again and again (`llama-server process has terminated: signal: killed`), so 41 questions in a row timed out. `/ready` still said ready. Likely cause: the container memory limits add up to 10.75 GiB, but Docker has 7.6 GiB. | `docker-compose.laptop.yml`, `src/api/app.py` (`/ready`) | Open. Repeated after indexing large PDFs: `api` 2.4 GiB + `worker` 1.2 GiB left no room, and every question timed out or gave `model_unavailable` until restart. |
 | 30 | 2026-12-22 | bug | Low. Blank, vector-only, encrypted and owner-protected PDFs all show "The PDF could not be accepted." The user cannot tell why. | `src/web/templates/uploads.html`, `src/web/static/app.js` (`jobErrors`) | Open |
 | 29 | 2026-12-22 | bug | Low. A citation shows the page range of the whole chunk (for example "pages 1-2") when the fact is on one page. | `src/chunking/`, `src/generation/citations.py` | Open |
-| 28 | 2026-12-22 | bug | Critical. Laptop Compose: the first questions after 5 idle minutes all fail with "Model call timed out". See detail below. | `docker-compose.yml`, `src/config.py:386`, `src/api/llm.py:70` | Open |
+| 28 | 2026-12-22 | regression | CI `quality` failed on `main` from 2026-12-11: 9 new mypy errors. The audit step after it was skipped and hid a flaw in `transformers` 5.24.1 (CVE-2026-145808). | `src/api/llm.py`, `src/api/settings.py`, `src/ingestion/docling_parser.py`, `uv.lock` | Fixed on `fix/mypy-new-errors`; `transformers` 5.25.0. Open: `pillow` 13.0.0 (CVE-2026-137940) has no fixed release, so the CI audit skips it; `src` does not use `ImageMath`. |
 | 27 | 2026-12-21 | bug | Résumé skills answer copied PDF lines and put `[C1]` after every line, with no structure. | `src/generation/prompts.py` rules 2 and 5 | Prompt changed on `fix/answer-style`, DD-116. Fixed on `fix/answer-style`, DD-116. Unit tests pass. Colab T4 check passed: all cited, refusals kept, facts verified by hand, bug 26 did not show. Limit: the model often skips the opening sentence. |
 | 26 | 2026-12-21 | bug | A live résumé achievements answer attached a 100% scholarship qualifier to two foundations when the PDF gave it for one. Repeated twice; a direct scholarship question separated the entries correctly. | `src/generation/prompts.py`, `src/agents/verifier.py` | Open. Local Qwen replay accepted the incorrect claim even with stricter prompt instructions. A per-claim prompt exceeded the local deadline. Exploratory changes discarded. |
 | 25 | 2026-12-20 | bug | The live résumé demo refused coursework and a misspelled achievements question despite retrieved text, and treated a request to format a previous answer as a new document question. The local Qwen probe also returned an uncited project list. | `src/pipeline.py`, `src/chat/session.py`, `src/generation/generator.py` | Fixed on `fix/chat-answer-quality`, DD-114. Local probe and regression tests; GPU check pending. |
@@ -52,7 +53,7 @@ after review.
 
 Known flake: issue #46 (a test fails only on Python 3.10).
 
-## Bug 28: questions fail while the model is cold (QA run, 2026-12-22)
+## Bug 41: questions fail while the model is cold (QA run, 2026-12-22)
 - Severity: critical for the laptop demo.
 - Steps: start the laptop Compose stack, or wait 5 idle minutes. Upload `project-cedar.pdf`. Ask "Who manages the Cedar project?".
 - Expected: an answer (Maya Sen, page 1).

@@ -49,10 +49,11 @@ jobs:
         shell: bash
         run: |
           # PyPI advisories cover the upstream version of the CPU wheel.
+          # CVE-2026-137940 (pillow ImageMath) has no fixed release; src does not use ImageMath.
           uv export --locked --no-default-groups --extra api --extra postgres --extra cpu \
             --no-emit-project --no-hashes --format requirements-txt \
             | sed -E 's/^(torch==[0-9.]+)\+cpu/\1/' > "$RUNNER_TEMP/runtime.txt"
-          uv run --no-sync pip-audit --strict --disable-pip --no-deps -r "$RUNNER_TEMP/runtime.txt"
+          uv run --no-sync pip-audit --strict --disable-pip --no-deps --ignore-vuln CVE-2026-137940 -r "$RUNNER_TEMP/runtime.txt"
 
   test:
     runs-on: ubuntu-latest

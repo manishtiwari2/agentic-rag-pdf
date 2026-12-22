@@ -20,10 +20,10 @@ Follow "Rules for every fix" in docs/prompts/prompt.md. Fix bugs 38 and 31.
 The api container holds about 2.36 GB of its 2.5 GB limit and gets OOM-killed. Measure what uses the memory (embedder, reranker, parser) before changing anything. Make the container limits fit in Docker's 10 GB. Check: upload a large PDF and ask during indexing, several times, with no OOM or "signal: killed". Report memory before and after.
 ```
 
-## 2. Cold model timeout (bug 28)
+## 2. Cold model timeout (bug 41)
 
 ```
-Follow "Rules for every fix" in docs/prompts/prompt.md. Fix bug 28.
+Follow "Rules for every fix" in docs/prompts/prompt.md. Fix bug 41.
 The first question after the model unloads fails, because loading takes 13 to 350 s and the call limit is 60 s. Consider OLLAMA_KEEP_ALIVE, loading at startup, and /ready staying false until the model is loaded. Check: restart the stack, wait for ready, ask once; wait 10 minutes, ask again. Both must answer.
 ```
 
