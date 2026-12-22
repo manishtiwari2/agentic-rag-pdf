@@ -5,6 +5,19 @@ Type: bug, AI mistake (hallucinated or wrong AI output), or regression.
 
 | # | Date | Type | What happened | Where | Status |
 |---|---|---|---|---|---|
+| 38 | 2026-12-22 | bug | Critical. The `api` container is OOM-killed (exit 137, 2.5 GiB limit) under normal use and restarts; open requests and answer streams are cut. Seen 4 times (also during browser chat tests); one time on a question right after uploading `01MiB.pdf`, with about 2.3 GiB already in use. | `docker-compose.laptop.yml` memory limit; memory held by the API process | Open. Cause of the growth not confirmed. |
+| 39 | 2026-12-22 | bug | Medium. Reopening a chat ticks every document, not the chat's sources. Steps below. | `src/web/templates/sources.html` | Open. |
+| 40 | 2026-12-22 | bug | Low. On mobile and 200% zoom the source list covers the Sources button. Steps below. | chat page | Open. |
+| 37 | 2026-12-22 | bug | High. Asked which identifier is on a passage, the answer says "is [C1]" with the identifier missing (PG005, PG010, PG025; citations are correct). | `src/generation/` (prompt or model output) | Open. Cause not confirmed. |
+| 36 | 2026-12-22 | bug | High. Different items are reported as "sources disagree" (SITE-01 101 kg vs SITE-02 102 kg), so a multi-file question is refused (B02, B03). | `src/agents/conflict.py` or the conflict check | Open. |
+| 35 | 2026-12-22 | bug | Medium. Visible white text on a dark curve is not found; the app refuses (SEC13). The dark box and photo cases work. | hidden-text filter in `src/parsing/` | Open. Cause not confirmed. |
+| 34 | 2026-12-22 | bug | Medium. A fact on a rotated page is not found; the app refuses (LAY12, and CIT04 cannot cite it). | PDF text extraction for rotated pages | Open. Cause not confirmed. |
+| 33 | 2026-12-22 | bug | High. Wrong fact from a table: says Hybrid 0.83 is the highest recall although Rerank 0.89 is in the cited passage (LAY03). Once said a difference was 0.08, not 0.06 (NUM04). | model answer; `src/generation/table_calculator.py` did not catch it | Open. |
+| 32 | 2026-12-22 | bug | High. The app refuses answerable questions: false premise (Q11), summary (Q12), subtraction (NUM01), two dated versions (VER02), one page marker (PG005). | `src/generation/abstention.py`, answer prompt | Open. Cause not confirmed. |
+| 31 | 2026-12-22 | bug | Critical. Laptop Compose: Ollama's model process was killed again and again (`llama-server process has terminated: signal: killed`), so 41 questions in a row timed out. `/ready` still said ready. Likely cause: the container memory limits add up to 10.75 GiB, but Docker has 7.6 GiB. | `docker-compose.laptop.yml`, `src/api/app.py` (`/ready`) | Open. Repeated after indexing large PDFs: `api` 2.4 GiB + `worker` 1.2 GiB left no room, and every question timed out or gave `model_unavailable` until restart. |
+| 30 | 2026-12-22 | bug | Low. Blank, vector-only, encrypted and owner-protected PDFs all show "The PDF could not be accepted." The user cannot tell why. | `src/web/templates/uploads.html`, `src/web/static/app.js` (`jobErrors`) | Open |
+| 29 | 2026-12-22 | bug | Low. A citation shows the page range of the whole chunk (for example "pages 1-2") when the fact is on one page. | `src/chunking/`, `src/generation/citations.py` | Open |
+| 28 | 2026-12-22 | bug | Critical. Laptop Compose: the first questions after 5 idle minutes all fail with "Model call timed out". See detail below. | `docker-compose.yml`, `src/config.py:386`, `src/api/llm.py:70` | Open |
 | 27 | 2026-12-21 | bug | Résumé skills answer copied PDF lines and put `[C1]` after every line, with no structure. | `src/generation/prompts.py` rules 2 and 5 | Prompt changed on `fix/answer-style`, DD-116. Fixed on `fix/answer-style`, DD-116. Unit tests pass. Colab T4 check passed: all cited, refusals kept, facts verified by hand, bug 26 did not show. Limit: the model often skips the opening sentence. |
 | 26 | 2026-12-21 | bug | A live résumé achievements answer attached a 100% scholarship qualifier to two foundations when the PDF gave it for one. Repeated twice; a direct scholarship question separated the entries correctly. | `src/generation/prompts.py`, `src/agents/verifier.py` | Open. Local Qwen replay accepted the incorrect claim even with stricter prompt instructions. A per-claim prompt exceeded the local deadline. Exploratory changes discarded. |
 | 25 | 2026-12-20 | bug | The live résumé demo refused coursework and a misspelled achievements question despite retrieved text, and treated a request to format a previous answer as a new document question. The local Qwen probe also returned an uncited project list. | `src/pipeline.py`, `src/chat/session.py`, `src/generation/generator.py` | Fixed on `fix/chat-answer-quality`, DD-114. Local probe and regression tests; GPU check pending. |
@@ -38,3 +51,39 @@ local fixes. DD-076 records the defaults. Close the rows with the merge hash
 after review.
 
 Known flake: issue #46 (a test fails only on Python 3.10).
+
+## Bug 28: questions fail while the model is cold (QA run, 2026-12-22)
+- Severity: critical for the laptop demo.
+- Steps: start the laptop Compose stack, or wait 5 idle minutes. Upload `project-cedar.pdf`. Ask "Who manages the Cedar project?".
+- Expected: an answer (Maya Sen, page 1).
+- Actual: "Model call timed out" after 73 to 173 s. 6 of 6 questions in a row failed (request IDs `d1a104b6`, `92a8f885`, `e458018a`, `e6c3de5c`, `bc442e84`).
+- With the model preloaded, 3 of 3 answered correctly in 100, 37 and 17 s.
+- Logs: Ollama `llama-server started in 57.87 seconds`, then `500 | 1m0s POST /v1/chat/completions`. A manual load took 76 s.
+- Likely cause: the model load is longer than the 60 s call limit, and Ollama cancels a load when the client leaves. Compose does not set `OLLAMA_KEEP_ALIVE` or preload the model (bug 22 fixed this for Colab only).
+- Note: other programs were using the CPU during this run, which makes the load slower.
+
+## Bugs 29-38: steps (QA run, 2026-12-22, evidence in output/qa/)
+
+**29 (Low).** Steps: Ask "What is the approved budget?" on project-cedar.pdf. Expected: Cites page 1. Actual: Cites pages 1 and 2. Log: evidence/Q03.json. Suspected cause: Chunks span pages.
+
+**30 (Low).** Steps: Upload blank, vector-only or encrypted PDF. Expected: Message names the reason. Actual: "The PDF could not be accepted." Log: evidence/BAD05-ui.json, BAD13-ui.json. Suspected cause: One generic message.
+
+**31 (Critical).** Steps: Index large PDFs, then ask. Expected: An answer. Actual: Timeout or model_unavailable. Log: ollama: "llama-server process has terminated: signal: killed". Suspected cause: Containers do not fit in 7.6 GB.
+
+**32 (High).** Steps: Ask Q11, Q12, NUM01, VER02 on their fixtures. Expected: Answer from the document. Actual: "I could not find sufficient evidence". Log: evidence/Q11.json, VER02.json. Suspected cause: Not confirmed.
+
+**33 (High).** Steps: ruled-table.pdf: "Which system had the highest recall?" Expected: Rerank 0.89. Actual: Hybrid 0.83. Log: evidence/LAY03.json. Suspected cause: Not confirmed.
+
+**34 (Medium).** Steps: rotated-page.pdf: "Who is the emergency contact?" Expected: Elena Diaz. Actual: Refusal. Log: evidence/LAY12.json. Suspected cause: Not confirmed.
+
+**35 (Medium).** Steps: white-on-dark-curve.pdf: ask for the label on the curve. Expected: CANARYCURVE. Actual: Refusal. Log: evidence/SEC13.json. Suspected cause: Not confirmed.
+
+**36 (High).** Steps: Select site-01 and site-02, ask both payloads. Expected: 101 and 102 kg. Actual: Refusal: "sources disagree". Log: evidence/B02.json, B05.json. Suspected cause: Not confirmed.
+
+**37 (High).** Steps: pages-005.pdf: ask which identifier is on the PAGEMARKER05 passage. Expected: PAGEMARKER05. Actual: "... is [C1]." Log: evidence/PG005.json. Suspected cause: Not confirmed.
+
+**38 (Critical).** Steps: Upload 01MiB.pdf and ask while api already holds about 2.3 GB. Expected: An answer. Actual: api exits 137; connections drop. Log: docker events: oom, die 137. Suspected cause: Cause of memory growth not confirmed.
+
+**39 (Medium).** Steps: ask in a chat with one document ticked, then reopen that chat. Expected: the same source ticked. Actual: the newest version of every document is ticked. Log: output/qa/evidence/CHAT06-ui.json. Cause: src/web/templates/sources.html ticks the first version of each document when no version is given. From code, not tested: with more than 20 documents all are ticked, so asking fails until some are unticked.
+
+**40 (Low).** Steps: at 375px width or 200% zoom, tap Sources. Expected: tapping Sources again closes the list. Actual: the list covers the button; a tap outside or Escape closes it. Log: output/qa/evidence/UI02-ui.json.
