@@ -59,17 +59,24 @@ class DoclingParser(PdfPlumberParser):
         self._figures: dict[int, list[_Figure]] = {}
 
     def _extract(self, data: bytes, source_name: str):
-        self._tables, self._figures = self._docling_layout(data, source_name) or (None, {})
+        self._tables, self._figures = self._docling_layout(data, source_name) or (
+            None,
+            {},
+        )
         return super()._extract(data, source_name)
 
     def _extract_figures(self, page) -> list[tuple[str, _Box]]:
+        if self._captioner is None:
+            return []
         found = []
         for caption, picture, block in self._figures.get(page.page_number, []):
             try:
                 description = self._captioner(crop_png(page, picture)).strip()
             except (GenerationError, ValueError, OSError):
                 # One figure that cannot be described must not fail the upload.
-                _log.warning("Skipped a figure on page %s", page.page_number, exc_info=True)
+                _log.warning(
+                    "Skipped a figure on page %s", page.page_number, exc_info=True
+                )
                 continue
             if description:
                 found.append(("\n".join(filter(None, [caption, description])), block))
@@ -101,9 +108,12 @@ class DoclingParser(PdfPlumberParser):
         except Exception:
             # An encrypted or corrupt file also lands here. pdfplumber then
             # raises the proper error for it.
-            _log.warning("Docling failed on %s; using pdfplumber tables", source_name, exc_info=True)
+            _log.warning(
+                "Docling failed on %s; using pdfplumber tables",
+                source_name,
+                exc_info=True,
+            )
             return None
-
 
     def _figure_boxes(self, document) -> dict[int, list[_Figure]]:
         """The first ``max_figures`` figures that are big enough, by page."""
@@ -144,7 +154,9 @@ def _read_table(item, document) -> tuple[int, _Table] | None:
 
     page_number = item.prov[0].page_no
     height = document.pages[page_number].size.height
-    boxes = [p.bbox.to_top_left_origin(height) for p in item.prov if p.page_no == page_number]
+    boxes = [
+        p.bbox.to_top_left_origin(height) for p in item.prov if p.page_no == page_number
+    ]
     table_box = _union(boxes)
     captions = _captions(item, document, page_number, height, table_box, _CAPTION_START)
     if captions:
@@ -160,11 +172,15 @@ def _read_figure(item, document) -> tuple[int, _Figure] | None:
         return None
     page_number = item.prov[0].page_no
     height = document.pages[page_number].size.height
-    boxes = [p.bbox.to_top_left_origin(height) for p in item.prov if p.page_no == page_number]
+    boxes = [
+        p.bbox.to_top_left_origin(height) for p in item.prov if p.page_no == page_number
+    ]
     picture = _union(boxes)
     if min(picture[2] - picture[0], picture[3] - picture[1]) < _MIN_FIGURE_PT:
         return None
-    captions = _captions(item, document, page_number, height, picture, _FIGURE_CAPTION_START)
+    captions = _captions(
+        item, document, page_number, height, picture, _FIGURE_CAPTION_START
+    )
     boxes += [box for _, box in captions]
     return page_number, (" ".join(text for text, _ in captions), picture, _union(boxes))
 
