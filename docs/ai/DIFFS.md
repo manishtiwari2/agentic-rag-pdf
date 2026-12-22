@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-22 | #110 | 6c879a9 | Final QA run: 179 cases, bugs 29 to 41, QA report and results, fix prompts in `docs/prompts/prompt.md`. Docs only | Manish |
 | 2026-12-21 | #107 | 49577ca | Answer style: direct sentence, bullets and one marker per bullet in `SYSTEM_PROMPT` (DD-116, bug 27); demo notebooks clone tag `v1.2-answer-style` | Manish |
 | 2026-12-21 | #105 | 9e1ca08 | UI refresh "Ink & highlighter": chat sidebar, source chips, upload in chat, safe answer renderer, citation side panel, two HTML fragment routes, DD-115; tag `v1.1-demo` on this commit | Manish |
 | 2026-12-17 | #97 | 86d1c1d | Colab demo notebook with a `cloudflared` https link for sir's test slots (DD-111) | Manish |
