@@ -1,7 +1,7 @@
 # Handover (keep to 15 lines; overwrite each session)
 
 - Updated 2026-12-22. Goal: final product for sir, due 27 Dec 2026.
-- QA run done: 149 Pass, 22 Fail, 3 Exploratory, 5 Blocked (REAL01-05) of 179. Report: `docs/ai/QA_REPORT.md`. Bugs 29-41 in `docs/ai/BUGS.md`.
+- QA run done: 153 Pass, 23 Fail, 3 Exploratory, 0 Blocked of 179 (REAL01-05 done). Report: `docs/ai/QA_REPORT.md`. Bugs 29-42 in `docs/ai/BUGS.md`.
 - Next: fix bugs one per session with `docs/prompts/prompt.md`, starting at 38. Docker is 10 GB. Start with `API_PORT=8001`.
 - PR #110 (QA records) is merged; DIFFS and MODELS rows done. Bug 41 was first logged as 28. Ask before any push, PR or merge.
 - Open: bug 26. F8 (funder deck slide 7) waits on real-model, Kaggle and laptop runs.

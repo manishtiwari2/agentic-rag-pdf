@@ -5,6 +5,7 @@ Type: bug, AI mistake (hallucinated or wrong AI output), or regression.
 
 | # | Date | Type | What happened | Where | Status |
 |---|---|---|---|---|---|
+| 42 | 2026-12-22 | AI mistake | High. Asked for a formula from a paper, the answer gives a wrong one with a correct page citation (REAL04). Steps below. | PDF text extraction or model output | Open. Cause not confirmed. |
 | 41 | 2026-12-22 | bug | Critical. Laptop Compose: the first questions after 5 idle minutes all fail with "Model call timed out". See detail below. | `docker-compose.yml`, `src/config.py:386`, `src/api/llm.py:70` | Open |
 | 40 | 2026-12-22 | bug | Low. On mobile and 200% zoom the source list covers the Sources button. Steps below. | chat page | Open. |
 | 39 | 2026-12-22 | bug | Medium. Reopening a chat ticks every document, not the chat's sources. Steps below. | `src/web/templates/sources.html` | Open. |
@@ -88,3 +89,5 @@ Known flake: issue #46 (a test fails only on Python 3.10).
 **39 (Medium).** Steps: ask in a chat with one document ticked, then reopen that chat. Expected: the same source ticked. Actual: the newest version of every document is ticked. Log: output/qa/evidence/CHAT06-ui.json. Cause: src/web/templates/sources.html ticks the first version of each document when no version is given. From code, not tested: with more than 20 documents all are ticked, so asking fails until some are unticked.
 
 **40 (Low).** Steps: at 375px width or 200% zoom, tap Sources. Expected: tapping Sources again closes the list. Actual: the list covers the button; a tap outside or Escape closes it. Log: output/qa/evidence/UI02-ui.json.
+
+**42 (High).** Steps: upload pages of "Attention Is All You Need", ask for the formula for Scaled Dot-Product Attention. Expected: softmax(QK^T / sqrt(d_k)) V. Actual: softmax(sqrt(QK^T) / d_k) V, citing page 2. Log: output/qa/evidence/REAL04-ui.json. Suspected cause: the extracted text splits the fraction and root over several lines. Not confirmed.

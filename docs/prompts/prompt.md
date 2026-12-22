@@ -41,11 +41,11 @@ Follow "Rules for every fix" in docs/prompts/prompt.md. Fix bug 32.
 Failed cases: Q11, Q12, NUM01, VER02, PERF02. For each, find which stage refuses (retrieval, evidence check, or model). Missing-information questions must still be refused: re-run those cases too.
 ```
 
-## 5. Missing or wrong facts (bugs 37, 33)
+## 5. Missing or wrong facts (bugs 37, 33, 42)
 
 ```
-Follow "Rules for every fix" in docs/prompts/prompt.md. Fix bugs 37 and 33.
-Failed cases: PG005, PG010, PG025, PG050, PG100, PG150, PG199, PG200 (answer is "... is [C1]" with the identifier missing), and LAY03, NUM04 (wrong table value). Compare the raw model output with the final answer to find where the text is lost.
+Follow "Rules for every fix" in docs/prompts/prompt.md. Fix bugs 37, 33 and 42.
+Failed cases: PG005, PG010, PG025, PG050, PG100, PG150, PG199, PG200 (answer is "... is [C1]" with the identifier missing), LAY03, NUM04 (wrong table value), and REAL04 (wrong formula). Compare the raw model output with the final answer to find where the text is lost.
 ```
 
 ## 6. Chat forgets its sources (bug 39)
