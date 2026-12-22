@@ -8,6 +8,7 @@ Add a row per merged PR. If no AI was used, write "none". A human
 
 | Date | PR / task | Subsystem | AI tool and model | Human reviewer |
 |---|---|---|---|---|
+| 2026-12-22 | #110 | QA run, test scripts, QA report, bug list and fix prompts (docs only) | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-21 | #107 | `SYSTEM_PROMPT` rules 2 and 5, two tests, DD-116, notebook tag | Claude Code, Sonnet 5.5 | Manish |
 | 2026-12-21 | #105 | Web UI refresh: templates, `app.css`, `app.js`, fragment routes, DD-115 | Claude Code, Sonnet 5.5 | Manish |
 | 2026-12-17 | #97 | `notebooks/colab_demo.ipynb`, DD-111 | Claude Code, Opus 5.5 | Manish |
