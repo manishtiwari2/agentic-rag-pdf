@@ -1,16 +1,16 @@
 # QA report: 2026-12-22 (laptop, CPU only, localhost:8001)
 
-Run finished on 2026-12-22: 174 cases have a result; only REAL01-05 are Blocked (no files given). No app code was changed.
+Run finished on 2026-12-22: all 179 cases have a result (REAL01-05 ran last, after their files were added). No app code was changed.
 
 ## Results
 | Priority | Pass | Fail | Exploratory | Blocked |
 |---|---|---|---|---|
 | P0 | 37 | 2 | 0 | 0 |
-| P1 | 91 | 13 | 2 | 4 |
-| P2 | 21 | 7 | 1 | 1 |
-| **Total (179)** | **149** | **22** | **3** | **5** |
+| P1 | 94 | 14 | 2 | 0 |
+| P2 | 22 | 7 | 1 | 0 |
+| **Total (179)** | **153** | **23** | **3** | **0** |
 
-Pass rate: 87.1% of Pass + Fail. 83.2% of all 179.
+Pass rate: 86.9% of Pass + Fail. 85.5% of all 179.
 
 ## Two test setups
 - The first 142 results ran with Docker at 7.6 GB. Memory crashes were common.
@@ -28,7 +28,7 @@ Pass rate: 87.1% of Pass + Fail. 83.2% of all 179.
 | Severity | Bugs |
 |---|---|
 | Critical | 41 cold model times out; 31 model killed for lack of memory; 38 `api` killed at its 2.5 GB limit |
-| High | 32 refuses answerable questions; 33 wrong fact from a table; 36 false "sources disagree"; 37 identifier missing from answer |
+| High | 32 refuses answerable questions; 33 wrong fact from a table; 42 wrong formula from a paper; 36 false "sources disagree"; 37 identifier missing from answer |
 | Medium | 34 rotated page not found; 35 white-on-dark-curve text not found; 39 chat does not keep its selected sources |
 | Low | 29 citation page ranges; 30 vague upload errors; 40 source list covers its own button on mobile |
 
@@ -38,7 +38,7 @@ Pass rate: 87.1% of Pass + Fail. 83.2% of all 179.
 | 31, 38 | Docker has 7.6 GB. `api` (1.9-2.5) + model (about 3.4) + `worker` (up to 1.6) do not fit. Container limits add up to 10.75 GB. | Measured |
 | 41 | Loading the model takes 13-350 s. The call limit is 60 s. The model unloads after 5 idle minutes. | Measured |
 | 30, 29 | One generic error message; citations use the whole chunk's pages. | From code |
-| 32-37 | Model or pipeline behaviour. | Not confirmed |
+| 32-37, 42 | Model or pipeline behaviour. | Not confirmed |
 
 Memory facts: 32 model loads worked, 208 failed (147 killed). `api` hit its limit 35,161 times after its last restart.
 
@@ -61,7 +61,7 @@ Load (10 GB): small file Ready in 4 s; answers 7-9 s; question during a 199-page
 1. Memory: keep Docker at 10 GB (now set in `.wslconfig`), find why `api` holds 2 GB, and set limits that fit (31, 38).
 2. Keep the model loaded (`OLLAMA_KEEP_ALIVE=-1`), load it at startup, and do not report ready until it is loaded (41).
 3. Fix the false "sources disagree" (36). It breaks multi-file questions.
-4. Look into over-refusals (32), the missing identifier (37) and the table error (33).
+4. Look into over-refusals (32), the missing identifier (37), the table error (33) and the wrong formula (42).
 5. Then 39, 34, 35, 30, 29, 40.
 
 For the demo: restart the stack, ask one warm-up question, avoid large uploads during the demo.
