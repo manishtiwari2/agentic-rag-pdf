@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-23 | #114 | d6fe8e5 | Bug 32: fewer wrong refusals (DD-118). Q11, Q12, NUM01, VER02, PERF02 now pass; PG005 still fails | Manish |
 | 2026-12-23 | #113 | 86c6ebb | Bug 36: different sites are no longer reported as a conflict (DD-117). B02, B03, B05 now pass | Manish |
 | 2026-12-22 | #112 | 2ab71c7 | REAL01 to REAL05 results (4 pass, 1 fail), new bug 42, fix prompt 5 updated. Docs only | Manish |
 | 2026-12-22 | #110 | 6c879a9 | Final QA run: 179 cases, bugs 29 to 41, QA report and results, fix prompts in `docs/prompts/prompt.md`. Docs only | Manish |

@@ -8,6 +8,7 @@ Add a row per merged PR. If no AI was used, write "none". A human
 
 | Date | PR / task | Subsystem | AI tool and model | Human reviewer |
 |---|---|---|---|---|
+| 2026-12-23 | #114 | Number check, table calculator, verifier input, tests, DD-118 | Claude Code, Opus 5.6 | Manish |
 | 2026-12-23 | #113 | Conflict check by identifier in `src/agents/conflicts.py`, tests, DD-117 | Claude Code, Opus 5.6 | Manish |
 | 2026-12-22 | #112 | REAL01 to REAL05 run, QA report, bug 42 (docs only) | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-22 | #110 | QA run, test scripts, QA report, bug list and fix prompts (docs only) | Claude Code, Sonnet 5.6 | Manish |

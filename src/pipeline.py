@@ -1240,7 +1240,7 @@ class AgenticRAGPipeline(HybridRAGPipeline):
                 if self.config.agents.prefer_rules:
                     # Code wrote the version note, so only the model's part is checked (DD-118).
                     answer = answer.removesuffix(
-                        generated.metadata.get("conflict_note", "")
+                        str(generated.metadata.get("conflict_note", ""))
                     )
                     cited = set(cited_numbers(answer))
                     evidence = tuple(item for item in evidence if item.number in cited)

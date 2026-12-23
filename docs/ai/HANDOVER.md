@@ -1,6 +1,6 @@
 # Handover (keep to 15 lines; overwrite each session)
 
-- Updated 2026-12-23. Goal: final product for sir, due 27 Dec 2026. The demo is on Google Meet with `notebooks/colab_demo.ipynb`. Bug 36 is merged (DD-117). Bug 32 is fixed on `fix/false-refusals` (DD-118): Q11, Q12, NUM01, VER02, PERF02 pass twice in the app, not pushed yet. PG005 (also listed under 32) still fails; cause not known. Next, in this order: 37, 33, 42, with `docs/prompts/prompt.md`.
+- Updated 2026-12-23. Goal: final product for sir, due 27 Dec 2026. The demo is on Google Meet with `notebooks/colab_demo.ipynb`. Bug 36 is merged (DD-117). Bug 32 is fixed on `fix/false-refusals` (DD-118): Q11, Q12, NUM01, VER02, PERF02 pass twice in the app, PR #114. PG005 (also listed under 32) still fails; cause not known. Next, in this order: 37, 33, 42, with `docs/prompts/prompt.md`.
 - Paused: bugs 38 and 31 (laptop memory), on branch `fix/api-memory`, no code changed. The memory notes below are for them. Approved plan: `C:\Users\manis\.claude\plans\follow-rules-for-every-crispy-frog.md`. Stopped in its step 2 (measure). Show Manish the table before editing.
 - Measured, no limit: imports and torch 237 MiB, embedder load brings it to 1723, reranker to 3152 (3106 after trim). Weights are 1082 MiB each (bf16); each tokenizer adds about 0.3 GiB. Load peak 5424 MiB (includes file pages).
 - Measured in the stack, idle: `api` needs 3349 MiB (1594 of it in swap) with a 2560 limit; worker 163, ollama 897 (model not loaded), postgres 101, redis 41. Docker has 9943 MiB.
