@@ -14,6 +14,9 @@ agent decision (DD-055):
   code, never taken from the model. Unusable output is ``unavailable`` and
   asserts no conflict.
 
+Neither compares sentences about different identifiers, such as SITE-01 and
+SITE-02 (DD-117).
+
 :func:`apply_policy` is DD-074 section 3, applied by code:
 
 * no conflict: the answer is unchanged;
@@ -34,7 +37,11 @@ from ..config import RULE_CONFLICT_DETECTOR, ConflictConfig
 from ..generation.citations import Citation
 from ..generation.evidence import EvidenceItem, build_evidence
 from ..generation.generator import GeneratedAnswer
-from ..generation.prompts import ABSTENTION_SENTENCE, DOCUMENT_TEXT_IS_DATA, neutralise_structure
+from ..generation.prompts import (
+    ABSTENTION_SENTENCE,
+    DOCUMENT_TEXT_IS_DATA,
+    neutralise_structure,
+)
 from ..versioning import DocumentVersion, compare_versions
 from ..retrieval.retriever import RetrievedChunk
 from .text import JSONParseError, content_terms, extract_json, sentences, stem, truncate
@@ -51,11 +58,17 @@ _MONTHS = (
 ).split()
 _MONTH_RE = "|".join(sorted(_MONTHS, key=len, reverse=True))
 _DATE = re.compile(
-    rf"\b(?:(?:\d{{1,2}}\s+)?(?:{_MONTH_RE})\.?\s+)?(19\d{{2}}|20\d{{2}})\b", re.IGNORECASE
+    rf"\b(?:(?:\d{{1,2}}\s+)?(?:{_MONTH_RE})\.?\s+)?(19\d{{2}}|20\d{{2}})\b",
+    re.IGNORECASE,
 )
 _NUM = re.compile(r"(?<![\w.])-?\d[\d,]*(?:\.\d+)?(?:\s?%)?")
 #: Two or more capitalised words in a row: a name, a place, an organisation.
 _ENTITY = re.compile(r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+\b")
+#: An identifier such as SITE-01. Years and revisions name a version of one
+#: subject, not another subject, so they do not match.
+_IDENTIFIER = re.compile(
+    r"\b(?!(?:REV|VER|VERSION|ISSUE|EDITION)-)([A-Z]{2,})-(?!(?:19|20)\d\d\b)(\d+)\b"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -152,7 +165,10 @@ def extract_values(sentence: str) -> dict[str, dict[str, str]]:
     first_word = sentence.lstrip().split(" ", 1)[0] if sentence.strip() else ""
     for match in _ENTITY.finditer(sentence):
         words = match.group(0).split()
-        if match.start() == len(sentence) - len(sentence.lstrip()) and words[0] == first_word:
+        if (
+            match.start() == len(sentence) - len(sentence.lstrip())
+            and words[0] == first_word
+        ):
             # A capitalised sentence opener is not a name: drop that word.
             words = words[1:]
         if len(words) >= 2 and words[0].lower() not in _MONTHS:
@@ -185,29 +201,53 @@ class _Sentence:
     text: str
     values: dict[str, dict[str, str]]
     anchor: frozenset[str]
+    #: ``{prefix: numbers}`` of the identifiers the sentence is about.
+    subject: dict[str, set[str]]
 
     @property
     def document_id(self) -> str:
         return self.retrieved.chunk.document_id
 
 
-def _candidate_sentences(question: str, retrieved: Sequence[RetrievedChunk]) -> list[_Sentence]:
+def _identifiers(sentence: str) -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {}
+    for prefix, number in _IDENTIFIER.findall(sentence):
+        found.setdefault(prefix, set()).add(number)
+    return found
+
+
+def _different_subjects(a: _Sentence, b: _Sentence) -> bool:
+    """Both name an identifier of one type (SITE-01, SITE-02) and share none."""
+    return any(
+        a.subject[p].isdisjoint(b.subject[p])
+        for p in a.subject.keys() & b.subject.keys()
+    )
+
+
+def _candidate_sentences(
+    question: str, retrieved: Sequence[RetrievedChunk]
+) -> list[_Sentence]:
     """Evidence sentences sharing a content term with the question, with a value."""
     asked = {stem(t) for t in content_terms(question)}
     out = []
     for item in retrieved:
         body = item.chunk.text
+        subject: dict[str, set[str]] = {}
         for text in sentences(body.replace("\n", " ")):
+            # A sentence without an identifier is about the last one named.
+            subject = _identifiers(text) or subject
             values = extract_values(text)
             if not any(values.values()):
                 continue
             anchored = anchor(text, values)
             if asked & anchored:
-                out.append(_Sentence(item, text, values, anchored))
+                out.append(_Sentence(item, text, values, anchored, subject))
     return out
 
 
-def _differing_kind(a: _Sentence, b: _Sentence) -> tuple[str, tuple[str, ...], tuple[str, ...]] | None:
+def _differing_kind(
+    a: _Sentence, b: _Sentence
+) -> tuple[str, tuple[str, ...], tuple[str, ...]] | None:
     for kind in KINDS:
         va, vb = a.values[kind], b.values[kind]
         if va and vb and set(va) - set(vb) and set(vb) - set(va):
@@ -222,7 +262,7 @@ def _differing_kind(a: _Sentence, b: _Sentence) -> tuple[str, tuple[str, ...], t
 def _cross_document_pairs(found: list[_Sentence]):
     for i, a in enumerate(found):
         for b in found[i + 1 :]:
-            if a.document_id != b.document_id:
+            if a.document_id != b.document_id and not _different_subjects(a, b):
                 yield a, b
 
 
@@ -298,7 +338,10 @@ class RuleBasedConflictDetector:
                 Conflict(
                     claim=tuple(sorted(a.anchor & b.anchor)),
                     kind=kind,
-                    sides=(_side(a, va, versions, names), _side(b, vb, versions, names)),
+                    sides=(
+                        _side(a, va, versions, names),
+                        _side(b, vb, versions, names),
+                    ),
                     overlap=overlap,
                 )
             )
@@ -318,7 +361,9 @@ CONFLICT_SYSTEM_PROMPT = (
 class LLMConflictDetector:
     """Asks the generation model which candidate pairs conflict."""
 
-    def __init__(self, backend, config: ConflictConfig | None = None, label: str = "llm") -> None:
+    def __init__(
+        self, backend, config: ConflictConfig | None = None, label: str = "llm"
+    ) -> None:
         self.backend = backend
         self.config = config or ConflictConfig()
         self.name = label
@@ -328,12 +373,14 @@ class LLMConflictDetector:
             return ConflictReport(detector=self.name, status="single_document")
         found = _candidate_sentences(question, retrieved)
         pairs = sorted(
-            _cross_document_pairs(found), key=lambda p: -jaccard(p[0].anchor, p[1].anchor)
+            _cross_document_pairs(found),
+            key=lambda p: -jaccard(p[0].anchor, p[1].anchor),
         )[: self.config.max_llm_pairs]
         if not pairs:
             return ConflictReport(detector=self.name)
         prompt = f"Question: {question}\n\n" + "\n\n".join(
-            f"Pair {i}:\nA: {a.text}\nB: {b.text}" for i, (a, b) in enumerate(pairs, start=1)
+            f"Pair {i}:\nA: {a.text}\nB: {b.text}"
+            for i, (a, b) in enumerate(pairs, start=1)
         )
         raw = ""
         try:
@@ -356,23 +403,35 @@ class LLMConflictDetector:
                 )
                 conflicts.append(
                     Conflict(
-                        claim=tuple(sorted(a.anchor & b.anchor)) or (str(item.get("claim", "")),),
+                        claim=tuple(sorted(a.anchor & b.anchor))
+                        or (str(item.get("claim", "")),),
                         kind=kind,
-                        sides=(_side(a, va, versions, names), _side(b, vb, versions, names)),
+                        sides=(
+                            _side(a, va, versions, names),
+                            _side(b, vb, versions, names),
+                        ),
                         overlap=jaccard(a.anchor, b.anchor),
                     )
                 )
         except (JSONParseError, KeyError, TypeError, ValueError) as exc:
             return ConflictReport(
-                detector=self.name, status="unavailable", model_calls=1,
-                raw=truncate(raw), error=str(exc),
+                detector=self.name,
+                status="unavailable",
+                model_calls=1,
+                raw=truncate(raw),
+                error=str(exc),
             )
         return ConflictReport(
-            conflicts=_dedupe(conflicts), detector=self.name, model_calls=1, raw=truncate(raw)
+            conflicts=_dedupe(conflicts),
+            detector=self.name,
+            model_calls=1,
+            raw=truncate(raw),
         )
 
 
-def build_conflict_detector(config: ConflictConfig, backend=None, label: str = "llm") -> ConflictDetector:
+def build_conflict_detector(
+    config: ConflictConfig, backend=None, label: str = "llm"
+) -> ConflictDetector:
     if config.detector == "rules" or backend is None:
         return RuleBasedConflictDetector(config)
     return LLMConflictDetector(backend, config, label)
@@ -389,16 +448,18 @@ def _date_text(version: DocumentVersion) -> str:
     return f"{version.date}, from {version.source.replace('_', ' ')}"
 
 
-def _evidence_number(
-    evidence: list[EvidenceItem], retrieved: RetrievedChunk
-) -> int:
+def _evidence_number(evidence: list[EvidenceItem], retrieved: RetrievedChunk) -> int:
     """The evidence number of ``retrieved``, appending it if absent."""
     for item in evidence:
         if item.chunk_id == retrieved.chunk_id:
             return item.number
     number = len(evidence) + 1
     evidence.append(
-        EvidenceItem(number=number, text=neutralise_structure(retrieved.chunk.text), retrieved=retrieved)
+        EvidenceItem(
+            number=number,
+            text=neutralise_structure(retrieved.chunk.text),
+            retrieved=retrieved,
+        )
     )
     return number
 
@@ -449,7 +510,9 @@ def apply_policy(
         chunks = []
         for conflict, o in zip(report.conflicts, ordered):
             if o is None:
-                chunks += [by_id[s.chunk_id] for s in conflict.sides if s.chunk_id in by_id]
+                chunks += [
+                    by_id[s.chunk_id] for s in conflict.sides if s.chunk_id in by_id
+                ]
         unique = list({r.chunk_id: r for r in chunks}.values())
         evidence = list(build_evidence(unique, generation_config))
         parts, citations = [], []
@@ -463,7 +526,9 @@ def apply_policy(
                     f'{side.source_name} ({_date_text(side.version)}) says "{side.sentence}" '
                     f"{_markers([number])}"
                 )
-        answer = f"{ABSTENTION_SENTENCE} The sources disagree: " + "; ".join(parts) + "."
+        answer = (
+            f"{ABSTENTION_SENTENCE} The sources disagree: " + "; ".join(parts) + "."
+        )
         return (
             GeneratedAnswer(
                 answer=answer,
@@ -478,7 +543,9 @@ def apply_policy(
             POLICY_REFUSED,
         )
 
-    withheld = {older.chunk_id for _, older in ordered} - {newer.chunk_id for newer, _ in ordered}
+    withheld = {older.chunk_id for _, older in ordered} - {
+        newer.chunk_id for newer, _ in ordered
+    }
     generated = generate([r for r in retrieved if r.chunk_id not in withheld])
     if generated.abstained:
         return generated, POLICY_NEWER
