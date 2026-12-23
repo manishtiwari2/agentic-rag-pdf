@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-23 | #115 | c57227c | Bug 37: the answer no longer gives a citation tag in place of the value (DD-119). PG010, PG025 now pass; PG005 still fails (bug 43) | Manish |
 | 2026-12-23 | #114 | d6fe8e5 | Bug 32: fewer wrong refusals (DD-118). Q11, Q12, NUM01, VER02, PERF02 now pass; PG005 still fails | Manish |
 | 2026-12-23 | #113 | 86c6ebb | Bug 36: different sites are no longer reported as a conflict (DD-117). B02, B03, B05 now pass | Manish |
 | 2026-12-22 | #112 | 2ab71c7 | REAL01 to REAL05 results (4 pass, 1 fail), new bug 42, fix prompt 5 updated. Docs only | Manish |
