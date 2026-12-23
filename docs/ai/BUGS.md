@@ -6,7 +6,7 @@ Type: bug, AI mistake (hallucinated or wrong AI output), or regression.
 | # | Date | Type | What happened | Where | Status |
 |---|---|---|---|---|---|
 | 43 | 2026-12-23 | bug | Medium. In `pages-005.pdf` the PAGEMARKER01 question is refused, although page 1 has the marker (PG005). The same question passes in `pages-010.pdf` and `pages-025.pdf`. | model output | Open. In a test with the page texts, the model itself refused. Split from bugs 32 and 37. |
-| 42 | 2026-12-22 | AI mistake | High. Asked for a formula from a paper, the answer gives a wrong one with a correct page citation (REAL04). Steps below. | PDF text extraction or model output | Open. Cause not confirmed. |
+| 42 | 2026-12-22 | AI mistake | High. Asked for a formula from a paper, the answer gives a wrong one with a correct page citation (REAL04). Steps below. | PDF text extraction: `src/ingestion/pdfplumber_parser.py` lost the fraction and root bars | Fixed on `fix/formula-text` (DD-121). The parser now writes fractions and roots on one line, or `[formula not readable]`. REAL04 passed twice in the app. PDFs uploaded before this fix must be uploaded again. |
 | 41 | 2026-12-22 | bug | Critical. Laptop Compose: the first questions after 5 idle minutes all fail with "Model call timed out". See detail below. | `docker-compose.yml`, `src/config.py:386`, `src/api/llm.py:70` | Open |
 | 40 | 2026-12-22 | bug | Low. On mobile and 200% zoom the source list covers the Sources button. Steps below. | chat page | Open. |
 | 39 | 2026-12-22 | bug | Medium. Reopening a chat ticks every document, not the chat's sources. Steps below. | `src/web/templates/sources.html` | Open. |
@@ -91,4 +91,4 @@ Known flake: issue #46 (a test fails only on Python 3.10).
 
 **40 (Low).** Steps: at 375px width or 200% zoom, tap Sources. Expected: tapping Sources again closes the list. Actual: the list covers the button; a tap outside or Escape closes it. Log: output/qa/evidence/UI02-ui.json.
 
-**42 (High).** Steps: upload pages of "Attention Is All You Need", ask for the formula for Scaled Dot-Product Attention. Expected: softmax(QK^T / sqrt(d_k)) V. Actual: softmax(sqrt(QK^T) / d_k) V, citing page 2. Log: output/qa/evidence/REAL04-ui.json. Suspected cause: the extracted text splits the fraction and root over several lines. Not confirmed.
+**42 (High).** Steps: upload pages of "Attention Is All You Need", ask for the formula for Scaled Dot-Product Attention. Expected: softmax(QK^T / sqrt(d_k)) V. Actual: softmax(sqrt(QK^T) / d_k) V, citing page 2. Log: output/qa/evidence/REAL04-ui.json. Cause, confirmed: the extracted text split the fraction and root over several lines, and the model guessed. With only the formula text repaired, the same model gave the right formula.
