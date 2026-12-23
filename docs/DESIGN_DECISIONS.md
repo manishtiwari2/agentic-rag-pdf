@@ -4795,3 +4795,31 @@ is found. If the retry is broken too, that answer is shown.
 **How it is checked.** `tests/test_interactive_answers.py`: a broken answer is
 asked again, a refusal in the retry stays a refusal, a normal answer is not
 asked again, and no retry is made when only the verifier call is left.
+
+## DD-120. Let code compare the table cells a question names
+
+**What.** For "highest", "lowest" and "how much higher ... than", code picks the
+cells and compares or subtracts them. It does this only when the question names
+one column of one table. The answer is short, for example "Rerank: 0.89 [C1]".
+No model call is made. It is part of the table calculator (DD-083).
+
+When code is not sure, the question goes to the model as before. That is the
+case for no table or two matching tables, a cut-off table, a "Total" row, mixed
+units, a cell that is not a number, or a question word the table does not have
+(such as "second" or "2024").
+
+**Why.** Bug 33. These questions did not reach the calculator. The model read
+the right table and still said that Hybrid 0.83 was the highest, not Rerank
+0.89, and that 0.89 is 0.08 higher than 0.83.
+
+**Alternatives.** Let the model pick the cells, as for "minus": tested, it gave
+one cell for "highest" and wrong cells for "how much higher". A stronger prompt:
+the model would still do the comparison.
+
+**Limits.** A question with another word for the column ("fastest") still
+depends on the model. When a long table is split and only one part is found,
+only that part is compared. Benchmark runs with the calculator can differ from
+saved runs. They were not re-run.
+
+**How it is checked.** `tests/test_table_calculator.py`: both failures, lowest,
+a tie, named rows, and each unsure case.

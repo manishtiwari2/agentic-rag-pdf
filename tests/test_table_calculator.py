@@ -163,3 +163,80 @@ def test_calculator_runs_in_the_pipeline_and_verifies_derived_numbers(
         result.metadata["agent_trace"]["verifications"][0]["backend"]
         == "table_calculator"
     )
+
+
+SYSTEMS = """| System | Recall | Latency (s) |
+| --- | --- | --- |
+| Dense | 0.71 | 4.2 |
+| Hybrid | 0.83 | 5.1 |
+| Rerank | 0.89 | 6.8 |"""
+
+
+def ask_table(question, *texts, **config):
+    chunks = [table_chunk(text, page) for page, text in enumerate(texts, start=1)]
+    return GroundedGenerator(
+        GenerationConfig(**config), FreeText(), table_calculator=True
+    ).generate(question, chunks)
+
+
+class FreeText:
+    name = "test/free-text"
+
+    def generate(self, system_prompt, user_prompt):
+        return "The model answered. [C1]"
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("Which system had the highest recall?", "Rerank: 0.89 [C1]"),
+        ("Which system had the lowest latency?", "Dense: 4.2 s [C1]"),
+        ("Which had the highest recall, Dense or Hybrid?", "Hybrid: 0.83 [C1]"),
+        ("How much higher is Rerank recall than Hybrid recall?", "0.06 [C1]"),
+        ("How much lower is Dense latency than Rerank latency?", "2.6 s [C1]"),
+    ],
+)
+def test_code_compares_the_cells_a_question_names(question, answer):
+    result = ask_table(question, SYSTEMS)
+    assert result.answer == answer
+    assert result.cited_pages == (1,)
+    assert result.model_calls == 0
+
+
+def test_a_tie_names_every_winner():
+    table = SYSTEMS.replace("0.83", "0.89")
+    result = ask_table("Which system had the highest recall?", table)
+    assert result.answer == "Hybrid, Rerank: 0.89 [C1]"
+
+
+@pytest.mark.parametrize(
+    ("question", "texts"),
+    [
+        ("Which system was the fastest?", [SYSTEMS]),
+        ("Which system had the second highest recall?", [SYSTEMS]),
+        ("Which system had the highest recall in 2024?", [SYSTEMS]),
+        ("Which system had the highest recall and latency?", [SYSTEMS]),
+        ("How much higher is Rerank recall than Sparse recall?", [SYSTEMS]),
+        (
+            "Which system had the highest recall?",
+            [SYSTEMS, SYSTEMS + "\n| X | 1 | 1 |"],
+        ),
+        ("Which system had the highest recall?", [SYSTEMS + "\n| Total | 2.43 | 16 |"]),
+        ("Which system had the highest recall?", [SYSTEMS + "\n| Sparse | n/a | 3 |"]),
+        ("Which system had the highest recall?", [SYSTEMS + "\n| Sparse | 60% | 3 |"]),
+        ("Which system had the highest recall?", ["Rerank had the highest recall."]),
+    ],
+)
+def test_an_unsure_comparison_goes_to_the_model(question, texts):
+    result = ask_table(question, *texts)
+    assert result.answer == "The model answered. [C1]"
+    assert result.model_calls == 1
+
+
+def test_a_cut_off_table_is_not_compared():
+    result = ask_table(
+        "Which system had the highest recall?",
+        SYSTEMS,
+        max_evidence_chars=len(SYSTEMS) - 5,
+    )
+    assert result.model_calls == 1

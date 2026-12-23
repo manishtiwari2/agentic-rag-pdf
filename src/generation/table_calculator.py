@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass
 from decimal import Context, Decimal, ROUND_HALF_EVEN, localcontext
 
+from ..agents.text import content_terms, stems
 from .evidence import EvidenceItem
 
 _OPERATIONS = {
@@ -22,6 +23,18 @@ _CELL = re.compile(
     r"([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|[+-]?\.\d+)\s*(%|[A-Za-z][A-Za-z0-9]*)?"
 )
 _HEADER_UNIT = re.compile(r"\((%|[A-Za-z][A-Za-z0-9]*)\)\s*$")
+_MAXIMUM = re.compile(r"\b(?:highest|largest|greatest|maximum)\b", re.IGNORECASE)
+_MINIMUM = re.compile(r"\b(?:lowest|smallest|minimum)\b", re.IGNORECASE)
+_COMPARISON = re.compile(
+    r"\bhow much (?:(higher|greater|larger)|lower|smaller)\b.*\bthan\b", re.IGNORECASE
+)
+_OPERATION_WORDS = stems(
+    "highest largest greatest maximum lowest smallest minimum "
+    "much higher greater larger lower smaller than value table"
+)
+_SUMMARY_ROW = re.compile(
+    r"\b(?:total|subtotal|sum|average|mean|median|overall|all)\b", re.IGNORECASE
+)
 
 
 def operation_for(question: str) -> str | None:
@@ -97,6 +110,102 @@ class TableCalculation:
             "values": self.values,
             "result": self.result,
         }
+
+
+def _position(label: str, question: str) -> int | None:
+    match = (
+        re.search(rf"(?<!\w){re.escape(label)}(?!\w)", question, re.IGNORECASE)
+        if label
+        else None
+    )
+    return match.start() if match else None
+
+
+def _named_columns(table: Table, question: str) -> list[int]:
+    return [
+        i
+        for i, label in enumerate(table.columns)
+        if _position(_HEADER_UNIT.sub("", label).strip(), question) is not None
+    ]
+
+
+def compare_named(
+    question: str, evidence: list[EvidenceItem]
+) -> TableCalculation | None:
+    """Compare cells the question names, or None when code is not sure (DD-120).
+
+    None sends the question to the model, so every doubt ends here: no single
+    matching table, a cut-off table, or a word the table does not explain.
+    """
+    largest, smallest = _MAXIMUM.search(question), _MINIMUM.search(question)
+    comparison = _COMPARISON.search(question)
+    if sum(map(bool, (largest, smallest, comparison))) != 1:
+        return None
+    named = [
+        (table, columns)
+        for table in prompt_tables(evidence)
+        # The first column holds the row names.
+        if (columns := [i for i in _named_columns(table, question) if i])
+    ]
+    if len(named) != 1 or len(named[0][1]) != 1:
+        return None
+    table, (column,) = named[0]
+    if any(e.truncated for e in evidence if e.number == table.marker):
+        return None
+    rows = sorted(
+        (position, number)
+        for number, row in enumerate(table.rows, start=1)
+        if (position := _position(row[0], question)) is not None
+    )
+    words = [*table.columns, *(table.rows[number - 1][0] for _, number in rows)]
+    if (
+        stems(" ".join(content_terms(question)))
+        - stems(" ".join(words))
+        - _OPERATION_WORDS
+    ):
+        return None
+
+    numbers = [number for _, number in rows]
+    if comparison:
+        if len(numbers) != 2:
+            return None
+        if not comparison[1]:
+            numbers.reverse()
+        cells = [[table.marker, number, column + 1] for number in numbers]
+        return calculate("subtract", json.dumps({"cells": cells}), [table])
+    if len(numbers) == 1:
+        return None
+    return _extreme(table, column, numbers, "maximum" if largest else "minimum")
+
+
+def _extreme(
+    table: Table, column: int, numbers: list[int], operation: str
+) -> TableCalculation | None:
+    numbers = numbers or list(range(1, len(table.rows) + 1))
+    labels = [table.rows[number - 1][0] for number in numbers]
+    values = [table.rows[number - 1][column] for number in numbers]
+    parsed = [cell for value in values if (cell := _number(value))]
+    header_unit = _HEADER_UNIT.search(table.columns[column])
+    units = {unit or (header_unit[1] if header_unit else "") for _, unit in parsed}
+    if (
+        len(parsed) != len(values)
+        or len(values) < 2
+        or len(units) != 1
+        or any(not label or _SUMMARY_ROW.search(label) for label in labels)
+    ):
+        return None
+    amounts = [amount for amount, _ in parsed]
+    best = max(amounts) if operation == "maximum" else min(amounts)
+    winners = [i for i, amount in enumerate(amounts) if amount == best]
+    value = values[winners[0]]
+    if header_unit and not parsed[winners[0]][1]:
+        value += header_unit[1] if header_unit[1] == "%" else f" {header_unit[1]}"
+    return TableCalculation(
+        operation,
+        tuple((table.marker, number, column + 1) for number in numbers),
+        tuple(values),
+        f"{', '.join(labels[i] for i in winners)}: {value}",
+    )
 
 
 def _number(cell: str) -> tuple[Decimal, str] | None:
@@ -203,26 +312,16 @@ def scripted_cell_selection(prompt: str) -> str:
     data = json.loads(prompt)
     question = data["question"]
 
-    def position(label: str) -> int | None:
-        match = (
-            re.search(rf"(?<!\w){re.escape(label)}(?!\w)", question, re.IGNORECASE)
-            if label
-            else None
-        )
-        return match.start() if match else None
-
     selected = []
     for table in data["tables"]:
-        columns = [
-            i
-            for i, label in enumerate(table["columns"])
-            if position(_HEADER_UNIT.sub("", label).strip()) is not None
-        ]
+        columns = _named_columns(
+            Table(table["evidence"], table["columns"], ()), question
+        )
         if len(columns) != 1:
             continue
         column = columns[0]
         for row_number, row in enumerate(table["rows"], start=1):
-            matched = position(row[0])
+            matched = _position(row[0], question)
             if matched is not None and _number(row[column]) is not None:
                 selected.append((matched, [table["evidence"], row_number, column + 1]))
     if len({matched for matched, _ in selected}) != len(selected):
