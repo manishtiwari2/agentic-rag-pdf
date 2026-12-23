@@ -4772,3 +4772,26 @@ a benchmark prompt can differ from old runs. Saved results were not re-run.
 questions, a corrected claim, a rejected answer that is still refused, a bullet
 summary, and two dated versions. `tests/test_table_calculator.py`: one table is
 filled in, two tables still refuse.
+
+## DD-119. Ask again when a marker stands in place of the value
+
+**What.** When a first answer says "is [C1]" or "are: [C1]", the web app asks
+the model once more. The retry says that a marker only names a source, and puts
+a short reminder just before the answer. It uses the retry from uncited answers,
+with the same call limit. Other answers keep the same prompt.
+
+**Why.** Bug 37. With several similar passages, the model itself wrote "The
+identifier ... is [C1]". The citation code removed nothing: the raw output and
+the final answer were the same. The verifier accepted the answer.
+
+**Alternatives.** A clearer rule in the system prompt: tested, still "is [C1]".
+A retry with the correction but no reminder: 2 of 3 right. The reminder on every
+question: 3 of 3 right, but answers become only the value, so the style of every
+answer would change.
+
+**Limits.** A broken answer costs one more model call. Only this sentence shape
+is found. If the retry is broken too, that answer is shown.
+
+**How it is checked.** `tests/test_interactive_answers.py`: a broken answer is
+asked again, a refusal in the retry stays a refusal, a normal answer is not
+asked again, and no retry is made when only the verifier call is left.

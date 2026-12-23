@@ -11,8 +11,10 @@ from src.agents.planner import PLANNER_SYSTEM_PROMPT
 from src.agents.text import is_yes_no, missing_question_numbers
 from src.agents.verifier import VERIFIER_SYSTEM_PROMPT
 from src.api.settings import Settings
+from src.call_budget import question_calls
 from src.chat.session import ChatSession, LLMRewriter, Turn
 from src.config import RAGConfig
+from src.generation.prompts import ABSTENTION_SENTENCE, VALUE_RETRY_SYSTEM_PROMPT
 from src.pipeline import build_pipeline
 from src.reranking.reranker import build_reranker
 from src.retrieval.embeddings import build_embedder
@@ -148,6 +150,49 @@ def test_uncited_first_draft_gets_a_cited_retry_and_verification(tmp_path):
     assert len(model.calls) == 3
     assert model.calls[0] != model.calls[1]
     assert model.calls[-1] == VERIFIER_SYSTEM_PROMPT
+
+
+class ValueRetryModel(Model):
+    """Gives ``retry`` when asked for the value again."""
+
+    def __init__(self, answer, retry):
+        super().__init__(answer)
+        self.retry = retry
+
+    def generate(self, system_prompt, user_prompt):
+        if system_prompt == VALUE_RETRY_SYSTEM_PROMPT:
+            self.answer = self.retry
+            assert user_prompt.endswith("for example: value [C1]\n\nAnswer:")
+        return super().generate(system_prompt, user_prompt)
+
+
+@pytest.mark.parametrize("draft", ["The GPA is [C1].", "The courses are: [C1]"])
+def test_a_marker_in_place_of_the_value_is_asked_again(tmp_path, draft):
+    model = ValueRetryModel(draft, "8.20 [C1]")
+    result = resume_pipeline(tmp_path, model).ask("what is the GPA")
+    assert result.answer == "8.20 [C1]"
+    assert result.cited_pages == (1,)
+    assert model.calls[1:] == [VALUE_RETRY_SYSTEM_PROMPT, VERIFIER_SYSTEM_PROMPT]
+
+
+def test_a_value_retry_that_refuses_is_a_refusal(tmp_path):
+    model = ValueRetryModel("The GPA is [C1].", ABSTENTION_SENTENCE)
+    result = resume_pipeline(tmp_path, model).ask("what is the GPA")
+    assert result.abstained
+    assert not result.citations
+
+
+def test_an_answer_with_its_value_is_not_asked_again(tmp_path):
+    model = Model("The GPA is 8.20 [C1].")
+    resume_pipeline(tmp_path, model).ask("what is the GPA")
+    assert VALUE_RETRY_SYSTEM_PROMPT not in model.calls
+
+
+def test_no_value_retry_when_only_the_verifier_call_is_left(tmp_path):
+    model = Model("The GPA is [C1].")
+    with question_calls(2):
+        resume_pipeline(tmp_path, model).ask("what is the GPA")
+    assert VALUE_RETRY_SYSTEM_PROMPT not in model.calls
 
 
 def test_missing_number_still_prevents_generation(tmp_path):

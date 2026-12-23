@@ -9,6 +9,7 @@ to, whether the result counts as an abstention -- is deterministic code
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass, field, replace
 
@@ -25,10 +26,15 @@ from .prompts import (
     CITATION_RETRY_SYSTEM_PROMPT,
     SYSTEM_PROMPT,
     TABLE_SYSTEM_PROMPT,
+    VALUE_RETRY_SYSTEM_PROMPT,
     build_table_prompt,
     build_user_prompt,
+    build_value_retry_prompt,
 )
 from .table_calculator import TableCalculation, calculate, operation_for, prompt_tables
+
+#: "The identifier is [C1]": a marker stands where the value should be (DD-119).
+_MARKER_AS_VALUE = re.compile(r"\b(?:is|are|was|were)\s*:?\s*\[C\d", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -80,7 +86,7 @@ class GroundedGenerator:
         *,
         hint_missing_terms: bool = False,
         table_calculator: bool = False,
-        retry_uncited: bool = False,
+        retry_incomplete: bool = False,
     ) -> None:
         self.config = config or GenerationConfig()
         backend = backend or build_backend(self.config)
@@ -92,7 +98,7 @@ class GroundedGenerator:
         )
         self.hint_missing_terms = hint_missing_terms
         self.table_calculator = table_calculator
-        self.retry_uncited = retry_uncited
+        self.retry_incomplete = retry_incomplete
 
     def generate(
         self, question: str, retrieved: list[RetrievedChunk]
@@ -131,13 +137,19 @@ class GroundedGenerator:
         resolution = resolve_citations(raw, evidence)
         verdict = detect_abstention(resolution.answer)
         model_calls = 1
+        uncited = not resolution.citations
         if (
-            self.retry_uncited
+            self.retry_incomplete
             and not verdict.abstained
-            and not resolution.citations
+            and (uncited or _MARKER_AS_VALUE.search(resolution.answer))
             and can_spend(1, keep=1)
         ):
-            raw = self.backend.generate(CITATION_RETRY_SYSTEM_PROMPT, prompt)
+            if uncited:
+                raw = self.backend.generate(CITATION_RETRY_SYSTEM_PROMPT, prompt)
+            else:
+                raw = self.backend.generate(
+                    VALUE_RETRY_SYSTEM_PROMPT, build_value_retry_prompt(prompt)
+                )
             resolution = resolve_citations(raw, evidence)
             verdict = detect_abstention(resolution.answer)
             model_calls += 1
