@@ -38,6 +38,18 @@ _MARKER = re.compile(r"\[[Cc]?\s*\d+(?:\s*[,;]\s*[Cc]?\s*\d+)*\]")
 _CANONICAL_MARKER = re.compile(r"\[C\d+(?:, C\d+)*\]")
 _NAME = re.compile(r"\b[A-Za-z][A-Za-z0-9]*(?:[-.][A-Za-z0-9]+)*\b")
 _MAX_MISSING_TERMS = 8
+#: "in 3 bullets" asks for a format. The 3 is not a fact to find in the document.
+_FORMAT_COUNT = re.compile(
+    r"\b(?:in|into|as|using)\s+(?:(?:about|at most|exactly|only|under|up to)\s+)?"
+    r"\d+\s+(?:short\s+)?(?:bullets?|bullet points?|points?|sentences?|words?|lines?|paragraphs?)\b",
+    re.IGNORECASE,
+)
+#: A question with one yes/no claim: no "what", "how many" and so on inside it.
+_YES_NO = re.compile(
+    r"\s*(?:did|does|do|is|are|was|were|has|have|had)\b(?!\s+you\b)"
+    r"(?!.*\b(?:what|which|who|whom|whose|when|where|why|how)\b)",
+    re.IGNORECASE | re.DOTALL,
+)
 
 
 def content_terms(text: str) -> list[str]:
@@ -75,13 +87,35 @@ def stems(text: str) -> set[str]:
 
 def numbers_in(text: str) -> set[str]:
     """The numbers in ``text`` as the lexical tokenizer sees them (``1,200`` -> ``1200``)."""
-    return {token for token in tokenize(_MARKER.sub(" ", text or "")) if _NUMBER.match(token)}
+    return {
+        token
+        for token in tokenize(_MARKER.sub(" ", text or ""))
+        if _NUMBER.match(token)
+    }
+
+
+def _plain(number: str) -> str:
+    """``02`` and ``2`` are one number. Decimals stay as they are."""
+    return (number.lstrip("0") or "0") if number.isdigit() else number
+
+
+def missing_question_numbers(question: str, evidence: str) -> tuple[str, ...]:
+    """The numbers a question asks about that the evidence lacks (DD-118)."""
+    present = {_plain(number) for number in numbers_in(evidence)}
+    asked = numbers_in(_FORMAT_COUNT.sub(" ", question))
+    return tuple(sorted(number for number in asked if _plain(number) not in present))
+
+
+def is_yes_no(question: str) -> bool:
+    return _YES_NO.match(question) is not None
 
 
 def missing_question_terms(question: str, evidence: str) -> tuple[str, ...]:
     """Find explicit numbers and likely names absent from the prompt's evidence."""
     terms = set(tokenize(_MARKER.sub(" ", evidence)))
-    missing = sorted(term for term in numbers_in(question) - numbers_in(evidence) if len(term) <= 64)
+    missing = [
+        term for term in missing_question_numbers(question, evidence) if len(term) <= 64
+    ]
     question = _MARKER.sub(" ", question).strip()
     for match in _NAME.finditer(question):
         name = match[0]

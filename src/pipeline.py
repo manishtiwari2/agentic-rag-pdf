@@ -54,6 +54,7 @@ from .agents.evidence import (
 from .agents.planner import Planner, RuleBasedPlanner, build_planner
 from .agents.refinement import MissingTermsRefiner, Refiner
 from .agents.state import AgentState, RetrievalRound
+from .agents.text import cited_numbers
 from .agents.verifier import (
     STATUS_FAILED as VERIFICATION_FAILED,
     STATUS_NOT_RUN as VERIFICATION_NOT_RUN,
@@ -1235,14 +1236,16 @@ class AgenticRAGPipeline(HybridRAGPipeline):
                     reason="Code calculated the result from validated table cells",
                 )
             else:
-                evidence = generated.evidence
+                answer, evidence = generated.answer, generated.evidence
                 if self.config.agents.prefer_rules:
-                    cited = {
-                        citation.evidence_number for citation in generated.citations
-                    }
+                    # Code wrote the version note, so only the model's part is checked (DD-118).
+                    answer = answer.removesuffix(
+                        generated.metadata.get("conflict_note", "")
+                    )
+                    cited = set(cited_numbers(answer))
                     evidence = tuple(item for item in evidence if item.number in cited)
                 verification = self.verifier.verify(  # type: ignore[union-attr]
-                    question, generated.answer, evidence
+                    question, answer, evidence
                 )
         except Exception as exc:  # noqa: BLE001 - ARCHITECTURE.md section 24
             verification = unavailable(getattr(self.verifier, "name", "verifier"), exc)

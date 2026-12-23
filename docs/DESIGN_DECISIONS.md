@@ -4733,3 +4733,42 @@ different identifiers (`DOC-118`, `DOC-131`) are not compared.
 **How it is checked.** `TestSubjects` in `tests/test_conflicts.py`, for both
 detectors: different sites do not conflict; two values for one site, and
 versions of one document, still do.
+
+---
+
+## DD-118. Refuse less often when the document has the answer
+
+**What.** Four changes for bug 32. Changes 1, 2 and 4 apply only with
+`agents.prefer_rules` (the web app). They relax the number rule in DD-114.
+
+1. The evidence check reads `2` and `02` as one number, and ignores a count
+   that asks for a format ("in 3 bullets").
+2. A yes/no question ("Did the project have 60 sensors?") may reach the model
+   when its number is missing. The verifier must still accept the answer. Any
+   other question with a missing number is still refused before the model.
+3. When there is one table and the model gives only row and column, the table
+   calculator fills in the evidence number.
+4. The verifier checks the model's answer and the sources it cites, not the
+   "newer document supersedes it" note. Code writes that note from the
+   conflict report (DD-074).
+
+**Why.** The refusals had four different causes. "60", "3" and "2" (the file
+says "02") were treated as missing facts. The model chose the right table cells
+but left out the evidence number. The model answered "18 months" correctly, and
+the verifier rejected it when the older "12 months" passage was shown too.
+
+**Alternatives.** Drop the number rule: "What is the SITE-02 payload?" with only
+SITE-01 selected would then depend on the model alone. Ask for the evidence
+number again in the table prompt: it already asks, and a retry costs a call.
+Verify with every passage: the older version then contradicts a right answer.
+
+**Limits.** A yes/no question with a wrong number now depends on the model and
+the verifier to refuse, not on a fixed rule. If the model leaves out the row or
+column instead of the evidence number, the wrong cell can be read. The hint that
+lists missing question terms uses the new number rule in every agentic run, so
+a benchmark prompt can differ from old runs. Saved results were not re-run.
+
+**How it is checked.** `tests/test_interactive_answers.py`: numbers, yes/no
+questions, a corrected claim, a rejected answer that is still refused, a bullet
+summary, and two dated versions. `tests/test_table_calculator.py`: one table is
+filled in, two tables still refuse.

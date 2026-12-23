@@ -17,7 +17,8 @@ it is the decision the abstention figures depend on:
   sub-query -- the union of the selected chunks' text must contain at least
   ``agents.sufficiency_threshold`` of the query's distinct content terms,
   compared as crude suffix-stripped word forms (``text.stem``); and
-* every number in the original question must appear in that text.
+* every number in the original question must appear in that text. With
+  ``agents.prefer_rules`` (the web app) DD-118 relaxes this.
 
 Insufficient with budget left means ``retrieve_again``; insufficient with none
 means ``abstain`` (DD-014: "If evidence is insufficient, the system should
@@ -38,6 +39,8 @@ from .text import (
     JSONParseError,
     content_terms,
     extract_json,
+    is_yes_no,
+    missing_question_numbers,
     numbers_in,
     stem,
     stems,
@@ -142,7 +145,13 @@ class RuleBasedEvidenceController:
             coverage[query] = (len(terms) - len(lacking)) / len(terms)
             if lacking:
                 missing[query] = lacking
-        missing_numbers = tuple(sorted(numbers_in(question) - numbers_in(text)))
+        if not self.config.prefer_rules:
+            missing_numbers = tuple(sorted(numbers_in(question) - numbers_in(text)))
+        elif is_yes_no(question):
+            # DD-118: the number may be a wrong claim the document can correct.
+            missing_numbers = ()
+        else:
+            missing_numbers = missing_question_numbers(question, text)
 
         threshold = self.config.sufficiency_threshold
         short = [q for q, c in coverage.items() if c < threshold]
@@ -150,7 +159,7 @@ class RuleBasedEvidenceController:
         if not passages:
             reason = "no context was retrieved"
         elif sufficient:
-            reason = f"every query has coverage >= {threshold} and every question number is present"
+            reason = f"every query has coverage >= {threshold} and no required question number is missing"
         else:
             parts = []
             if short:
