@@ -64,11 +64,25 @@ def test_decimal_operations(operation, values, result):
     ],
 )
 def test_unsafe_plans_refuse(response, question):
-    table = table_chunk("| Label | Value |\n| --- | --- |\n| North | 12 |\n| South | 0 |", 4)
-    result = GroundedGenerator(backend=Selector(response), table_calculator=True).generate(question, [table])
+    table = table_chunk(
+        "| Label | Value |\n| --- | --- |\n| North | 12 |\n| South | 0 |", 4
+    )
+    result = GroundedGenerator(
+        backend=Selector(response), table_calculator=True
+    ).generate(question, [table])
     assert result.answer == ABSTENTION_SENTENCE
     assert result.abstention_reason == "invalid_table_operands"
     assert result.citations == ()
+
+
+def test_a_missing_evidence_number_is_filled_in_for_one_table():
+    table = Table(3, ("System", "Recall"), (("Dense", "0.71"), ("Hybrid", "0.83")))
+    raw = '{"cells":[[2,2],[1,2]]}'
+    calculation = calculate("subtract", raw, [table])
+    assert calculation is not None and calculation.answer() == "0.12 [C3]"
+    # With two tables the code cannot know which one the model meant.
+    assert calculate("subtract", raw, [table, replace(table, marker=4)]) is None
+    assert calculate("subtract", '{"cells":[[2],[1]]}', [table]) is None
 
 
 def test_grounded_calculation_cites_each_source_page():
@@ -76,7 +90,8 @@ def test_grounded_calculation_cites_each_source_page():
     south = table_chunk("| Label | Time (s) |\n| --- | --- |\n| South | 4 |", 57)
     backend = Selector('{"cells":[[1,1,2],[2,1,2]]}')
     result = GroundedGenerator(backend=backend, table_calculator=True).generate(
-        "What is the sum of North and South Time?", [north, south],
+        "What is the sum of North and South Time?",
+        [north, south],
     )
     assert result.answer == "16 s [C1, C2]"
     assert result.cited_pages == (44, 57)
@@ -85,7 +100,11 @@ def test_grounded_calculation_cites_each_source_page():
         "question": "What is the sum of North and South Time?",
         "operation": "sum",
         "tables": [
-            {"evidence": 1, "columns": ["Label", "Time (s)"], "rows": [["North", "12"]]},
+            {
+                "evidence": 1,
+                "columns": ["Label", "Time (s)"],
+                "rows": [["North", "12"]],
+            },
             {"evidence": 2, "columns": ["Label", "Time (s)"], "rows": [["South", "4"]]},
         ],
     }
@@ -97,7 +116,9 @@ def test_truncated_rows_and_prose_are_unavailable():
     prose = table_chunk(prefix, 9, kind="text")
     backend = Selector('{"cells":[[1,1,2],[1,2,2]]}')
     generator = GroundedGenerator(
-        GenerationConfig(max_evidence_chars=len(prefix) + 10), backend, table_calculator=True,
+        GenerationConfig(max_evidence_chars=len(prefix) + 10),
+        backend,
+        table_calculator=True,
     )
     question = "What is the combined total?"
     assert generator.generate(question, [prose]).model_calls == 0
@@ -113,16 +134,24 @@ def test_mismatched_units_refuse():
 
 
 def test_offline_selector_uses_named_column_and_subtraction_order():
-    table = table_chunk("| Label | Time (s) |\n| --- | --- |\n| North | 12 |\n| South | 4 |", 4)
-    generator = GroundedGenerator(GenerationConfig(backend="scripted"), table_calculator=True)
+    table = table_chunk(
+        "| Label | Time (s) |\n| --- | --- |\n| North | 12 |\n| South | 4 |", 4
+    )
+    generator = GroundedGenerator(
+        GenerationConfig(backend="scripted"), table_calculator=True
+    )
     result = generator.generate("Subtract South Time from North Time.", [table])
     assert result.answer == "8 s [C1]"
 
 
 @pytest.mark.parametrize("strategy", ["agentic", "adaptive"])
-def test_calculator_runs_in_the_pipeline_and_verifies_derived_numbers(structured_pdf_path, strategy):
+def test_calculator_runs_in_the_pipeline_and_verifies_derived_numbers(
+    structured_pdf_path, strategy
+):
     config = RAGConfig.offline()
-    pipeline = build_pipeline(replace(config, retrieval=replace(config.retrieval, strategy=strategy)))
+    pipeline = build_pipeline(
+        replace(config, retrieval=replace(config.retrieval, strategy=strategy))
+    )
     pipeline.index(structured_pdf_path)
 
     result = pipeline.ask("What is the sum of Dense and Hybrid Recall?")
@@ -130,4 +159,7 @@ def test_calculator_runs_in_the_pipeline_and_verifies_derived_numbers(structured
     assert result.answer.startswith("1.54 [C")
     assert result.cited_pages == (2,)
     assert result.metadata["verification_status"] == "passed"
-    assert result.metadata["agent_trace"]["verifications"][0]["backend"] == "table_calculator"
+    assert (
+        result.metadata["agent_trace"]["verifications"][0]["backend"]
+        == "table_calculator"
+    )

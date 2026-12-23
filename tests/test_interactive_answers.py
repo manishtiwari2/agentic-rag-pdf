@@ -4,7 +4,11 @@ import asyncio
 import json
 from dataclasses import replace
 
+import pytest
+
+from src.agents.conflicts import CONFLICT_SYSTEM_PROMPT
 from src.agents.planner import PLANNER_SYSTEM_PROMPT
+from src.agents.text import is_yes_no, missing_question_numbers
 from src.agents.verifier import VERIFIER_SYSTEM_PROMPT
 from src.api.settings import Settings
 from src.chat.session import ChatSession, LLMRewriter, Turn
@@ -104,7 +108,9 @@ def test_formatting_previous_answer_preserves_the_citation_without_model_calls(
 
 
 def test_formatting_keeps_bold_labels_of_a_bullet_answer(tmp_path):
-    model = Model("The skills are listed below. [C1]\n- **Languages:** Python, Java [C1]")
+    model = Model(
+        "The skills are listed below. [C1]\n- **Languages:** Python, Java [C1]"
+    )
     session = ChatSession(resume_pipeline(tmp_path, model))
     session.ask("what are the skills")
     result = session.ask("format the previous response in better manner")
@@ -149,6 +155,100 @@ def test_missing_number_still_prevents_generation(tmp_path):
     result = resume_pipeline(tmp_path, model).ask("what was the GPA in 2099")
     assert result.abstained
     assert not model.calls
+
+
+@pytest.mark.parametrize(
+    ("question", "evidence", "missing"),
+    [
+        ("What is the payload of site 2?", "Site 02 carries 102 kg.", ()),
+        ("What is the payload of SITE-02?", "SITE-01 carries 101 kg.", ("02",)),
+        ("Summarize the project in 3 bullets.", "The project has 48 sensors.", ()),
+        ("Explain it in at most 50 words.", "The project has 48 sensors.", ()),
+        ("Which team finished with 40 points?", "Team A finished first.", ("40",)),
+        ("What was the ratio in 0.5 steps?", "The ratio was 5.", ("0.5",)),
+    ],
+)
+def test_only_document_numbers_are_required(question, evidence, missing):
+    assert missing_question_numbers(question, evidence) == missing
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Did the project have 60 sensors?", True),
+        ("Was the GPA 9?", True),
+        ("What was the GPA in 2099?", False),
+        ("Do you know the GPA in 2099?", False),
+        ("Is it known how many sensors failed in 2099?", False),
+    ],
+)
+def test_yes_no_questions(question, expected):
+    assert is_yes_no(question) is expected
+
+
+def test_a_wrong_number_in_a_yes_no_question_can_be_corrected(tmp_path):
+    model = Model("No, the GPA was 8.20. [C1]")
+    result = resume_pipeline(tmp_path, model).ask("Was the student GPA 9?")
+    assert not result.abstained
+    assert result.cited_pages == (1,)
+    assert model.calls[-1] == VERIFIER_SYSTEM_PROMPT
+
+
+def test_a_yes_no_answer_the_verifier_rejects_is_refused(tmp_path):
+    model = Model("Yes, the GPA was 9. [C1]", verdict="UNSUPPORTED")
+    result = resume_pipeline(tmp_path, model).ask("Was the student GPA 9?")
+    assert result.abstained
+    assert VERIFIER_SYSTEM_PROMPT in model.calls
+
+
+def test_a_summary_with_a_bullet_count_is_answered(tmp_path):
+    model = Model("- GPA: 8.20 [C1]")
+    result = resume_pipeline(tmp_path, model).ask(
+        "Summarize the resume in 3 bullets with citations."
+    )
+    assert not result.abstained
+    assert model.calls[-1] == VERIFIER_SYSTEM_PROMPT
+
+
+@pytest.mark.parametrize(
+    ("verdict", "refused"), [("SUPPORTED", False), ("UNSUPPORTED", True)]
+)
+def test_only_the_models_part_of_a_versioned_answer_is_checked(
+    tmp_path, verdict, refused
+):
+    seen = []
+
+    class VersionModel(Model):
+        def generate(self, system_prompt, user_prompt):
+            if system_prompt == CONFLICT_SYSTEM_PROMPT:
+                return json.dumps({"conflicts": [{"pair": 1, "kind": "number"}]})
+            if system_prompt == VERIFIER_SYSTEM_PROMPT:
+                seen.append(user_prompt)
+            return super().generate(system_prompt, user_prompt)
+
+    offline = RAGConfig.offline()
+    pipeline = build_pipeline(
+        Settings("db", "redis", "test").rag_config(),
+        backend=VersionModel("The current warranty is 18 months. [C1]", verdict),
+        embedder=build_embedder(offline.embedding),
+        reranker=build_reranker(offline.reranking),
+    )
+    paths = []
+    for year, months in ((2024, 12), (2025, 18)):
+        path = tmp_path / f"policy-{year}.pdf"
+        text = f"The warranty period for the sensor is {months} months."
+        path.write_bytes(text_pdf(text, pages=1))
+        paths.append(path)
+    versions = {"policy-2024.pdf": "2024-01-01", "policy-2025.pdf": "2025-01-01"}
+    pipeline.index_documents(paths, versions=versions)
+    result = pipeline.ask("What is the current warranty?")
+    assert result.abstained is refused
+    assert "18 months" in seen[0]
+    assert "12" not in seen[0] and "Note:" not in seen[0]
+    if not refused:
+        assert "Note: policy-2024.pdf" in result.answer
+        assert "12" in result.answer
+        assert len(result.citations) == 2
 
 
 def test_format_previous_response_through_persisted_chat(settings, engine):  # noqa: F811 - fixture

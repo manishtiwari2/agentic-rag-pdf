@@ -560,14 +560,18 @@ def apply_policy(
             f"{', '.join(older.values)}; the newer {newer.source_name} "
             f"({_date_text(newer.version)}) supersedes it. {_markers([n_new, n_old])}"
         )
-    answer = generated.answer + "\n\n" + "\n".join(dict.fromkeys(notes))
+    note = "\n\n" + "\n".join(dict.fromkeys(notes))
     return (
         replace(
             generated,
-            answer=answer,
+            answer=generated.answer + note,
             citations=tuple(dict.fromkeys(citations)),
             evidence=tuple(evidence),
-            metadata={**generated.metadata, "evidence_count": len(evidence)},
+            metadata={
+                **generated.metadata,
+                "evidence_count": len(evidence),
+                "conflict_note": note,
+            },
         ),
         POLICY_NEWER,
     )
