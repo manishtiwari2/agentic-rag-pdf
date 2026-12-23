@@ -790,9 +790,12 @@ def _same(new, old) -> bool:
     not BENCHMARK.exists(), reason="benchmark/questions.json is not present"
 )
 def _before_dd107(config):
-    """The stored baselines were made before hidden text was dropped (DD-107)."""
+    """The stored baselines were made before DD-107 (hidden text) and DD-121 (formulas)."""
     return dataclasses.replace(
-        config, ingestion=dataclasses.replace(config.ingestion, drop_hidden_text=False)
+        config,
+        ingestion=dataclasses.replace(
+            config.ingestion, drop_hidden_text=False, linear_formulas=False
+        ),
     )
 
 

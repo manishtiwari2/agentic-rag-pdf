@@ -4823,3 +4823,40 @@ saved runs. They were not re-run.
 
 **How it is checked.** `tests/test_table_calculator.py`: both failures, lowest,
 a tie, named rows, and each unsure case.
+
+## DD-121. Write fractions and roots on one line
+
+**What.** A PDF stores a formula as loose characters plus thin lines: a fraction
+bar, and the bar over a root. `src/ingestion/formulas.py` uses those lines to
+write the formula on one text line, for example
+`softmax((QK^T)/(√(d_k)))V`. If a formula with such a bar has a glyph without a
+known letter, the text is `[formula not readable]`, so the model has nothing to
+guess from. This is in the pdfplumber parser, which docling also uses for prose.
+The setting `ingestion.linear_formulas` (default on) turns it off. Off is left
+out of the fingerprint, so it matches runs made before DD-121; the
+stored-baseline tests in `tests/test_hybrid.py` use it.
+
+A bar counts as a fraction only if there is text close above and below it, the
+text fills the bar, no line of text runs on past it, and other text goes on
+close beside it (or the fraction has a root). This keeps underlines and table
+rules as they were.
+
+**Why.** Bug 42. The parser read line by line and gave
+`QKT Attention(Q,K,V)=softmax( √ )V (1) d k`. The model then guessed, and gave a
+wrong formula with a correct citation. With the same chunk and only the formula
+text repaired, the same model gave the right formula.
+
+**Alternatives.** A prompt rule not to guess formulas: the model cannot see that
+the text is broken. Refuse every formula question: safe, but it loses formulas
+the PDF does hold. A formula OCR model: a new dependency and more memory.
+
+**Limits.** Sums with limits, matrices and stacked brackets are not rebuilt.
+Raised and lowered characters outside a fraction or root stay as before. A
+fraction that stands alone, without a root, stays as before. The setting changes
+the index fingerprint, so PDFs indexed earlier must be uploaded again before
+they can be searched. Benchmark runs were not repeated.
+
+**How it is checked.** `tests/test_formulas.py`: the failed formula, an inline
+root, an unknown glyph, an underline, table rules, a root without a bar, and the
+setting. The parsed text of the first 24 pages of 8 research papers was compared
+before and after: formulas changed, tables and normal sentences did not.

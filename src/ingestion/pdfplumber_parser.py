@@ -21,6 +21,7 @@ import statistics
 
 from ..config import IngestionConfig
 from ..errors import EncryptedPDFError, PDFReadError
+from .formulas import linear_formulas
 from .ocr import OcrEngine
 from .parser_base import (
     BaseParser,
@@ -59,7 +60,8 @@ class PdfPlumberParser(BaseParser):
 
         try:
             pdf = pdfplumber.open(
-                io.BytesIO(data), password=self.config.password or "",
+                io.BytesIO(data),
+                password=self.config.password or "",
                 pages=range(1, self.config.max_pages + 2),
             )
         except Exception as exc:
@@ -104,7 +106,9 @@ class PdfPlumberParser(BaseParser):
         order = 0
         for text, bbox, kind in found:
             table_bboxes.append(bbox)
-            raw.blocks.append(RawBlock(lines=text.split("\n"), bbox=bbox, order=order, **kind))
+            raw.blocks.append(
+                RawBlock(lines=text.split("\n"), bbox=bbox, order=order, **kind)
+            )
             order += 1
 
         lines = self._text_lines(page, table_bboxes)
@@ -138,12 +142,18 @@ class PdfPlumberParser(BaseParser):
         self, page, table_bboxes: list[tuple[float, float, float, float]]
     ) -> list[dict]:
         """Lines of prose, with the geometry and font facts blocks need."""
+        if self.config.linear_formulas:
+            chars = linear_formulas(page.chars, [*page.lines, *page.rects])
+            page = page.filter(lambda _: True)
+            page.objects["char"] = chars
         try:
             extracted = page.extract_text_lines(
                 layout=False, strip=True, return_chars=True
             )
         except Exception as exc:
-            raise PDFReadError(f"Text extraction failed on page {page.page_number}.") from exc
+            raise PDFReadError(
+                f"Text extraction failed on page {page.page_number}."
+            ) from exc
 
         lines: list[dict] = []
         for line in extracted:
@@ -181,11 +191,15 @@ class PdfPlumberParser(BaseParser):
         lines.sort(key=lambda item: (round(item["top"], 1), item["x0"]))
         return lines
 
-    def _extract_figures(self, page) -> list[tuple[str, tuple[float, float, float, float]]]:
+    def _extract_figures(
+        self, page
+    ) -> list[tuple[str, tuple[float, float, float, float]]]:
         """Figure text and bounding boxes. Only the docling parser finds figures."""
         return []
 
-    def _extract_tables(self, page) -> list[tuple[str, tuple[float, float, float, float]]]:
+    def _extract_tables(
+        self, page
+    ) -> list[tuple[str, tuple[float, float, float, float]]]:
         """Rendered tables and their bounding boxes.
 
         Best-effort: table detection is imperfect in every library. A failure
@@ -194,7 +208,9 @@ class PdfPlumberParser(BaseParser):
         try:
             found = page.find_tables()
         except Exception:
-            logging.getLogger(__name__).warning("Table detection failed on page %s", page.page_number)
+            logging.getLogger(__name__).warning(
+                "Table detection failed on page %s", page.page_number
+            )
             return []
 
         results: list[tuple[str, tuple[float, float, float, float]]] = []
@@ -203,7 +219,9 @@ class PdfPlumberParser(BaseParser):
                 rows = table.extract()
                 bbox = tuple(float(v) for v in table.bbox)
             except Exception:
-                logging.getLogger(__name__).warning("Table extraction failed on page %s", page.page_number)
+                logging.getLogger(__name__).warning(
+                    "Table extraction failed on page %s", page.page_number
+                )
                 continue
             rendered = render_table(rows)
             if rendered:
@@ -222,7 +240,9 @@ _MIN_VISIBLE_PT = 2.0
 def _is_white(color) -> bool:
     """True for white in gray, RGB or CMYK. Patterns and missing colours are not white."""
     try:
-        values = [float(v) for v in (color if isinstance(color, (tuple, list)) else (color,))]
+        values = [
+            float(v) for v in (color if isinstance(color, (tuple, list)) else (color,))
+        ]
     except (TypeError, ValueError):
         return False
     if len(values) == 4:
@@ -253,7 +273,10 @@ def _without_hidden_text(page):
         if not (page_x0 <= x_mid <= page_x1 and page_top <= y_mid <= page_bottom):
             return False
         if _is_white(obj.get("non_stroking_color")):
-            return any(x0 <= x_mid <= x1 and top <= y_mid <= bottom for x0, top, x1, bottom in backdrops)
+            return any(
+                x0 <= x_mid <= x1 and top <= y_mid <= bottom
+                for x0, top, x1, bottom in backdrops
+            )
         return True
 
     return page.filter(visible)
@@ -318,7 +341,12 @@ def _open_error(exc: Exception, source_name: str) -> Exception:
     chain = _error_chain(exc)
     name = " ".join(type(e).__name__ for e in chain).lower()
     message = " ".join(str(e) for e in chain).lower()
-    if "password" in name or "password" in message or "encrypt" in name or "encrypt" in message:
+    if (
+        "password" in name
+        or "password" in message
+        or "encrypt" in name
+        or "encrypt" in message
+    ):
         return EncryptedPDFError.for_file(source_name)
     return PDFReadError(
         f"{source_name} could not be opened as a PDF: {exc}. Check that the "
