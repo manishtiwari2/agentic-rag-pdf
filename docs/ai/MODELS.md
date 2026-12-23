@@ -8,6 +8,7 @@ Add a row per merged PR. If no AI was used, write "none". A human
 
 | Date | PR / task | Subsystem | AI tool and model | Human reviewer |
 |---|---|---|---|---|
+| 2026-12-23 | #120 | Formula text in `src/ingestion/formulas.py` and `pdfplumber_parser.py`, tests, DD-121 | Claude Code, Opus 5.6 | Manish |
 | 2026-12-23 | #117 | Cell comparison in `src/generation/table_calculator.py` and `generator.py`, tests, DD-120 | Claude Code, Opus 5.6 | Manish |
 | 2026-12-23 | #115 | Second try when a tag replaces the value in `src/generation/generator.py`, tests, DD-119 | Claude Code, Opus 5.6 | Manish |
 | 2026-12-23 | #114 | Number check, table calculator, verifier input, tests, DD-118 | Claude Code, Opus 5.6 | Manish |
