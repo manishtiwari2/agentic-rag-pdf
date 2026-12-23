@@ -31,7 +31,13 @@ from .prompts import (
     build_user_prompt,
     build_value_retry_prompt,
 )
-from .table_calculator import TableCalculation, calculate, operation_for, prompt_tables
+from .table_calculator import (
+    TableCalculation,
+    calculate,
+    compare_named,
+    operation_for,
+    prompt_tables,
+)
 
 #: "The identifier is [C1]": a marker stands where the value should be (DD-119).
 _MARKER_AS_VALUE = re.compile(r"\b(?:is|are|was|were)\s*:?\s*\[C\d", re.IGNORECASE)
@@ -131,6 +137,9 @@ class GroundedGenerator:
             )
             answer.metadata.update(hint)
             return answer
+        compared = compare_named(question, evidence) if self.table_calculator else None
+        if compared:
+            return self._calculated(compared, evidence, started)
         prompt = build_user_prompt(question, blocks, missing_terms=missing)
         raw = self.backend.generate(SYSTEM_PROMPT, prompt)
 
@@ -206,22 +215,34 @@ class GroundedGenerator:
         )
         raw = self.backend.generate(TABLE_SYSTEM_PROMPT, prompt)
         calculation = calculate(operation, raw, tables)
-        elapsed = time.perf_counter() - started
         if calculation is None:
             return self._refusal(
-                tuple(evidence), "invalid_table_operands", elapsed, raw=raw
+                tuple(evidence),
+                "invalid_table_operands",
+                time.perf_counter() - started,
+                raw=raw,
             )
+        return self._calculated(calculation, evidence, started, raw)
+
+    def _calculated(
+        self,
+        calculation: TableCalculation,
+        evidence: list[EvidenceItem],
+        started: float,
+        raw: str | None = None,
+    ) -> GeneratedAnswer:
+        """An answer code worked out. ``raw`` is the model's cell choice, if any."""
         resolution = resolve_citations(calculation.answer(), evidence)
         return GeneratedAnswer(
             answer=resolution.answer,
-            raw_answer=raw,
+            raw_answer=resolution.answer if raw is None else raw,
             citations=resolution.citations,
             evidence=tuple(evidence),
             abstained=False,
             abstention_reason="",
             backend=self.backend.name,
-            latency_s=elapsed,
-            model_calls=1,
+            latency_s=time.perf_counter() - started,
+            model_calls=int(raw is not None),
             calculation=calculation,
             metadata={
                 "evidence_count": len(evidence),
