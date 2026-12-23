@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-23 | #113 | 86c6ebb | Bug 36: different sites are no longer reported as a conflict (DD-117). B02, B03, B05 now pass | Manish |
 | 2026-12-22 | #112 | 2ab71c7 | REAL01 to REAL05 results (4 pass, 1 fail), new bug 42, fix prompt 5 updated. Docs only | Manish |
 | 2026-12-22 | #110 | 6c879a9 | Final QA run: 179 cases, bugs 29 to 41, QA report and results, fix prompts in `docs/prompts/prompt.md`. Docs only | Manish |
 | 2026-12-21 | #107 | 49577ca | Answer style: direct sentence, bullets and one marker per bullet in `SYSTEM_PROMPT` (DD-116, bug 27); demo notebooks clone tag `v1.2-answer-style` | Manish |
