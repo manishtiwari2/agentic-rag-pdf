@@ -53,7 +53,11 @@ class TestGeneratedNotHandEdited:
     def test_the_notebook_is_valid(self, path):
         nbformat.validate(_read(path))
 
-    @pytest.mark.parametrize("path", [build_notebooks.DELIVERABLE, build_notebooks.COLAB_DEMO], ids=lambda p: p.name)
+    @pytest.mark.parametrize(
+        "path",
+        [build_notebooks.DELIVERABLE, build_notebooks.COLAB_DEMO],
+        ids=lambda p: p.name,
+    )
     def test_every_code_cell_is_explained_first(self, path):
         cells = _read(path).cells
         for before, cell in zip(cells, cells[1:]):
@@ -82,10 +86,14 @@ class TestImports:
     def test_every_src_import_exists(self, path):
         for source in _code(path):
             for node in ast.walk(ast.parse(source)):
-                if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("src"):
+                if isinstance(node, ast.ImportFrom) and (node.module or "").startswith(
+                    "src"
+                ):
                     module = importlib.import_module(node.module)
                     for alias in node.names:
-                        assert hasattr(module, alias.name), f"{node.module}.{alias.name}"
+                        assert hasattr(module, alias.name), (
+                            f"{node.module}.{alias.name}"
+                        )
                 elif isinstance(node, ast.Import):
                     for alias in node.names:
                         if alias.name.startswith("src."):
@@ -103,8 +111,14 @@ class TestGpuRunner:
     def test_every_arm_and_the_dev_sweep_are_run(self):
         outs = re.findall(r'out="([^"]+)"\)', self.SOURCE)
         assert outs[:4] == ["baseline", "hybrid", "ablations/reranker_off", "agentic"]
-        for arm in ("planner_off", "hybrid_off", "reranker_off_agentic", "refinement_off",
-                    "evidence_controller_off", "verification_off"):
+        for arm in (
+            "planner_off",
+            "hybrid_off",
+            "reranker_off_agentic",
+            "refinement_off",
+            "evidence_controller_off",
+            "verification_off",
+        ):
             assert f"ablations/{arm}" in outs
         for n in (1, 2, 3):
             assert f"experiments/max_iterations/dev_{n}" in outs
@@ -113,14 +127,18 @@ class TestGpuRunner:
         assert "--sufficiency-threshold" not in self.SOURCE
 
     def test_the_comparisons_and_final_table(self):
-        assert self.SOURCE.count("compare(\"") == len(build_notebooks.GPU_COMPARISONS)
+        assert self.SOURCE.count('compare("') == len(build_notebooks.GPU_COMPARISONS)
         assert '"final-table", "--root", ROOT' in self.SOURCE
         assert "COMMIT.txt" in self.SOURCE and "HF_HOME" in self.SOURCE
         assert "tesseract-ocr" in self.SOURCE
 
     def test_the_smoke_test_prints_the_paste_back_block(self):
-        for field in ("peak_vram_gb", "llm_parse_failure_rate", "seconds per question",
-                      "estimated full run"):
+        for field in (
+            "peak_vram_gb",
+            "llm_parse_failure_rate",
+            "seconds per question",
+            "estimated full run",
+        ):
             assert field in self.SOURCE
 
 
@@ -129,17 +147,23 @@ class TestColabDemo:
 
     def test_it_clones_the_release_tag(self):
         (ref,) = re.findall(r'^REF = "([^"]+)"', self.SOURCE, flags=re.M)
-        assert ref == build_notebooks.KAGGLE_REF and '"--branch", REF' in self.SOURCE
+        assert ref == build_notebooks.COLAB_REF and '"--branch", REF' in self.SOURCE
 
     def test_it_runs_the_compose_commands(self):
         compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-        for module in ("src.storage.bootstrap", "src.api.prefetch_models", "src.api.worker.WorkerSettings"):
+        for module in (
+            "src.storage.bootstrap",
+            "src.api.prefetch_models",
+            "src.api.worker.WorkerSettings",
+        ):
             assert module in compose and module in self.SOURCE
         assert '"src.api.app:create_app", "--factory"' in self.SOURCE
         assert '"-m", "src.api.seed_demo"' in self.SOURCE
 
     def test_the_tunnel_link_is_an_allowed_origin_before_the_api_starts(self):
-        assert self.SOURCE.index("LINK = found.group(0)") < self.SOURCE.index("CORS_ORIGINS=LINK")
+        assert self.SOURCE.index("LINK = found.group(0)") < self.SOURCE.index(
+            "CORS_ORIGINS=LINK"
+        )
         assert self.SOURCE.index("CORS_ORIGINS=LINK") < self.SOURCE.index('start("api"')
 
     def test_the_model_is_loaded_before_the_api_and_never_unloaded(self):
@@ -159,7 +183,7 @@ class TestKaggleRunner:
     def test_it_clones_its_own_pinned_tag(self):
         (ref,) = re.findall(r'^REF = "([^"]+)"', self.SOURCE, flags=re.M)
         assert ref == build_notebooks.KAGGLE_REF
-        assert '"--branch", REF' in self.SOURCE and 'assert tag == REF' in self.SOURCE
+        assert '"--branch", REF' in self.SOURCE and "assert tag == REF" in self.SOURCE
 
     @pytest.mark.parametrize("ref", ["main", "feat/kaggle"])
     def test_a_branch_is_refused(self, ref):
@@ -167,11 +191,18 @@ class TestKaggleRunner:
             build_notebooks.build(kaggle_ref=ref)
 
     def test_it_pins_what_the_repository_pins(self):
-        assert f'"{build_notebooks.DOCLING_SPEC}"' in build_notebooks.KAGGLE_SETUP.format(
-            ref="v1", repo="r", docling=build_notebooks.DOCLING_SPEC)
-        assert build_notebooks.DOCLING_SPEC in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        assert f"ollama/ollama:{build_notebooks.OLLAMA_VERSION}@" in (ROOT / "docker-compose.yml").read_text(
-            encoding="utf-8")
+        assert (
+            f'"{build_notebooks.DOCLING_SPEC}"'
+            in build_notebooks.KAGGLE_SETUP.format(
+                ref="v1", repo="r", docling=build_notebooks.DOCLING_SPEC
+            )
+        )
+        assert build_notebooks.DOCLING_SPEC in (ROOT / "pyproject.toml").read_text(
+            encoding="utf-8"
+        )
+        assert f"ollama/ollama:{build_notebooks.OLLAMA_VERSION}@" in (
+            ROOT / "docker-compose.yml"
+        ).read_text(encoding="utf-8")
 
     def test_the_model_comes_from_the_app_settings_not_a_typed_name(self):
         assert "Settings.llm_model" in self.SOURCE
@@ -188,7 +219,12 @@ class TestKaggleRunner:
         assert self.SOURCE.count('compare("') == len(build_notebooks.KAGGLE_COMPARISONS)
 
     def test_the_smoke_test_prints_the_paste_back_block(self):
-        for field in ("peak_vram_gb", "llm_parse_failure_rate", "seconds per question", "estimated full run"):
+        for field in (
+            "peak_vram_gb",
+            "llm_parse_failure_rate",
+            "seconds per question",
+            "estimated full run",
+        ):
             assert field in self.SOURCE
 
 
@@ -208,7 +244,8 @@ class TestDeliverable:
         assert "requirements-colab.txt" not in source
 
     @pytest.mark.skipif(
-        os.environ.get("SKIP_NOTEBOOK_EXECUTION") == "1", reason="SKIP_NOTEBOOK_EXECUTION=1"
+        os.environ.get("SKIP_NOTEBOOK_EXECUTION") == "1",
+        reason="SKIP_NOTEBOOK_EXECUTION=1",
     )
     @pytest.mark.skipif(
         importlib.util.find_spec("nbclient") is None
@@ -223,21 +260,29 @@ class TestDeliverable:
         # test would not mean "offline" on a CUDA machine, so it says so.
         try:
             import torch
+
             if torch.cuda.is_available():
                 pytest.skip("a GPU is present; this test checks the offline path")
         except ImportError:
             pass
         NotebookClient(
-            notebook, timeout=600, kernel_name="python3",
+            notebook,
+            timeout=600,
+            kernel_name="python3",
             resources={"metadata": {"path": str(ROOT)}},
         ).execute()
         errors = [
-            output for cell in notebook.cells if cell.cell_type == "code"
-            for output in cell.get("outputs", []) if output.get("output_type") == "error"
+            output
+            for cell in notebook.cells
+            if cell.cell_type == "code"
+            for output in cell.get("outputs", [])
+            if output.get("output_type") == "error"
         ]
         assert errors == []
         text = "\n".join(
-            output.get("text", "") for cell in notebook.cells if cell.cell_type == "code"
+            output.get("text", "")
+            for cell in notebook.cells
+            if cell.cell_type == "code"
             for output in cell.get("outputs", [])
         )
         assert "OFFLINE MODE" in text and "null (no GPU, not measured)" in text
@@ -250,7 +295,9 @@ class TestRestartAfterInstall:
     extension in memory and broke cell 5b ("takes at most 16 arguments").
     """
 
-    INSTALL = next(s for s in _code(build_notebooks.DELIVERABLE) if "requirements-models.txt" in s)
+    INSTALL = next(
+        s for s in _code(build_notebooks.DELIVERABLE) if "requirements-models.txt" in s
+    )
 
     def _run(self, monkeypatch, bump: str | None):
         import importlib.metadata
@@ -300,11 +347,19 @@ class TestRecordedColabRun:
     def test_every_cell_ran_once_in_order_without_an_error(self, path):
         code = [c for c in _read(path).cells if c.cell_type == "code"]
         assert [c.execution_count for c in code] == list(range(1, len(code) + 1))
-        assert not [o for c in code for o in c.get("outputs", [])
-                    if o.get("output_type") == "error"]
+        assert not [
+            o
+            for c in code
+            for o in c.get("outputs", [])
+            if o.get("output_type") == "error"
+        ]
 
     @pytest.mark.parametrize("path", RUNS, ids=lambda p: p.name)
     def test_it_ran_the_model_stack(self, path):
-        text = "".join(o.get("text", "") for c in _read(path).cells if c.cell_type == "code"
-                       for o in c.get("outputs", []))
+        text = "".join(
+            o.get("text", "")
+            for c in _read(path).cells
+            if c.cell_type == "code"
+            for o in c.get("outputs", [])
+        )
         assert "MODEL STACK on Tesla T4" in text and "OFFLINE MODE" not in text

@@ -40,8 +40,10 @@ DELIVERABLE = HERE / "agentic_pdf_rag.ipynb"
 GPU_RUNNER = HERE / "gpu_benchmark_run.ipynb"
 KAGGLE_RUNNER = HERE / "kaggle_benchmark.ipynb"
 COLAB_DEMO = HERE / "colab_demo.ipynb"
-#: The release tag. The Kaggle run and the Colab demo both clone it (DD-034).
+#: The tag the Kaggle run measures (DD-034).
 KAGGLE_REF = "v1.2-answer-style"
+#: The tag the Colab demo runs. Move it when the demo needs newer code.
+COLAB_REF = "v1.3-demo"
 #: The Docling requirement of pyproject.toml and the Ollama version of docker-compose.yml.
 DOCLING_SPEC = "docling>=2.157,<3"
 OLLAMA_VERSION = "0.40.19"
@@ -1087,14 +1089,14 @@ for name in ("cloudflared", "ollama", "api", "worker"):
 
 def build(ref: str = DEFAULT_REF, kaggle_ref: str = KAGGLE_REF) -> dict[pathlib.Path, str]:
     """The notebooks' contents, keyed by path, without writing them."""
-    for name in (ref, kaggle_ref):
+    for name in (ref, kaggle_ref, COLAB_REF):
         if not _TAG.match(name) or name in ("main", "master"):
             raise ValueError(f"REF must be a release tag such as v0.7-gpu-run, not {name!r} (DD-034)")
     return {
         DELIVERABLE: nbformat.writes(deliverable(ref)) + "\n",
         GPU_RUNNER: nbformat.writes(gpu_runner(ref)) + "\n",
         KAGGLE_RUNNER: nbformat.writes(kaggle_runner(kaggle_ref)) + "\n",
-        COLAB_DEMO: nbformat.writes(colab_demo(kaggle_ref)) + "\n",
+        COLAB_DEMO: nbformat.writes(colab_demo(COLAB_REF)) + "\n",
     }
 
 
