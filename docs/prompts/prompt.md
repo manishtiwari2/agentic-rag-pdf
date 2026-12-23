@@ -8,6 +8,7 @@ One prompt per new session, top to bottom. Copy one block only. Use Opus for 1 t
 - Read only the named bug in `docs/ai/BUGS.md`. Results: `docs/ai/QA_RESULTS.csv`. Summary: `docs/ai/QA_REPORT.md`.
 - Find the cause first and prove it. Then tell me the plan before editing.
 - Smallest fix. Add a test with one failure case. Run `docs/ai/CHECKLIST.md`.
+- Run only the tests for the changed code and the listed failed cases. Do not run the full suite; CI does that. This overrides the full suite step in the checklist.
 - App: `API_PORT=8001 docker compose -f docker-compose.yml -f docker-compose.laptop.yml up -d --build`.
 - Re-run the listed cases on the laptop. Fixtures: `output/pdf/manual-test-pack/fixtures/`. Test helpers: `output/qa/scripts/`.
 - Each fail should pass twice. Update `QA_RESULTS.csv`, `BUGS.md`, `HANDOVER.md`.

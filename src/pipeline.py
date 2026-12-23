@@ -235,7 +235,7 @@ class _RetrieveThenGenerate:
             backend=backend,
             hint_missing_terms=self.config.uses_missing_term_hint,
             table_calculator=self.config.uses_table_calculator,
-            retry_uncited=self.config.agents.prefer_rules,
+            retry_incomplete=self.config.agents.prefer_rules,
         )
         self.document: Document | None = None
         self.documents: tuple[Document, ...] = ()

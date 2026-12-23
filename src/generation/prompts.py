@@ -64,6 +64,21 @@ passage, even if the item is just a name or value. Use only the markers shown
 in the evidence list."""
 )
 
+VALUE_RETRY_SYSTEM_PROMPT = (
+    SYSTEM_PROMPT
+    + """
+
+The first reply put a marker where the answer should be. A marker such as [C1]
+only names a source. It is not in the document. Answer again: write the exact
+name or value from the evidence, then its marker."""
+)
+
+#: The model follows this only when it stands right before the answer (DD-119).
+_VALUE_REMINDER = (
+    "Write the exact name or value from the evidence, then its marker, "
+    "for example: value [C1]"
+)
+
 FIGURE_SYSTEM_PROMPT = f"""Describe one figure from a PDF so it can be searched.
 Say what kind of figure it is (chart, diagram, photo). Name its axes, labels and legend.
 Give the key values, trends and relations that you can read. Use 2 to 5 plain sentences.
@@ -134,6 +149,11 @@ def build_user_prompt(
         f"{QUESTION_HEADER}\n{question.strip()}\n\n"
         "Answer:"
     )
+
+
+def build_value_retry_prompt(prompt: str) -> str:
+    """The same user prompt with the reminder placed just before the answer."""
+    return f"{prompt.removesuffix('Answer:')}{_VALUE_REMINDER}\n\nAnswer:"
 
 
 _BLOCK_SPLIT = re.compile(r"^\[C(\d+)\]\s*$", re.MULTILINE)
