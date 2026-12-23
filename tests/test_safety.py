@@ -43,8 +43,13 @@ def test_model_timeout_keeps_slot_until_native_call_exits(monkeypatch):
     assert model.generate("system", "third") == "ok"
 
 
-def test_question_budget_includes_rewrite_and_keeps_history_atomic(offline_config, monkeypatch):
-    config = replace(offline_config, generation=replace(offline_config.generation, question_timeout_s=0.15))
+def test_question_budget_includes_rewrite_and_keeps_history_atomic(
+    offline_config, monkeypatch
+):
+    config = replace(
+        offline_config,
+        generation=replace(offline_config.generation, question_timeout_s=0.15),
+    )
     pipeline = build_pipeline(config)
     release = Event()
     finished = Event()
@@ -81,12 +86,16 @@ def test_json_logs_share_request_id_and_exclude_inputs():
     app = logging.getLogger("src")
     app.addHandler(handler)
     parser = PdfPlumberParser()
-    page = Mock(page_number=3)
+    page = Mock(page_number=3, chars=[], lines=[], rects=[], objects={})
+    page.filter.return_value = page
     page.find_tables.side_effect = ValueError("private document text")
     page.extract_text_lines.side_effect = RuntimeError("private document text")
     try:
         for _ in range(2):
-            with pytest.raises(PDFReadError, match="page 3"), request_scope("parse PDF"):
+            with (
+                pytest.raises(PDFReadError, match="page 3"),
+                request_scope("parse PDF"),
+            ):
                 assert parser._extract_tables(page) == []
                 parser._text_lines(page, [])
     finally:
