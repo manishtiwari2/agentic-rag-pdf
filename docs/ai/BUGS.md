@@ -11,7 +11,7 @@ Type: bug, AI mistake (hallucinated or wrong AI output), or regression.
 | 39 | 2026-12-22 | bug | Medium. Reopening a chat ticks every document, not the chat's sources. Steps below. | `src/web/templates/sources.html` | Open. |
 | 38 | 2026-12-22 | bug | Critical. The `api` container is OOM-killed (exit 137, 2.5 GiB limit) under normal use and restarts; open requests and answer streams are cut. Seen 4 times (also during browser chat tests); one time on a question right after uploading `01MiB.pdf`, with about 2.3 GiB already in use. | `docker-compose.laptop.yml` memory limit; memory held by the API process | Open. Cause of the growth not confirmed. |
 | 37 | 2026-12-22 | bug | High. Asked which identifier is on a passage, the answer says "is [C1]" with the identifier missing (PG005, PG010, PG025; citations are correct). | `src/generation/` (prompt or model output) | Open. Cause not confirmed. |
-| 36 | 2026-12-22 | bug | High. Different items are reported as "sources disagree" (SITE-01 101 kg vs SITE-02 102 kg), so a multi-file question is refused (B02, B03). | `src/agents/conflict.py` or the conflict check | Open. |
+| 36 | 2026-12-22 | bug | High. Different items are reported as "sources disagree" (SITE-01 101 kg vs SITE-02 102 kg), so a multi-file question is refused (B02, B03). | `src/agents/conflicts.py` | Fixed on `fix/false-conflicts` (DD-117). The check did not know which site a sentence was about. |
 | 35 | 2026-12-22 | bug | Medium. Visible white text on a dark curve is not found; the app refuses (SEC13). The dark box and photo cases work. | hidden-text filter in `src/parsing/` | Open. Cause not confirmed. |
 | 34 | 2026-12-22 | bug | Medium. A fact on a rotated page is not found; the app refuses (LAY12, and CIT04 cannot cite it). | PDF text extraction for rotated pages | Open. Cause not confirmed. |
 | 33 | 2026-12-22 | bug | High. Wrong fact from a table: says Hybrid 0.83 is the highest recall although Rerank 0.89 is in the cited passage (LAY03). Once said a difference was 0.08, not 0.06 (NUM04). | model answer; `src/generation/table_calculator.py` did not catch it | Open. |
@@ -80,7 +80,7 @@ Known flake: issue #46 (a test fails only on Python 3.10).
 
 **35 (Medium).** Steps: white-on-dark-curve.pdf: ask for the label on the curve. Expected: CANARYCURVE. Actual: Refusal. Log: evidence/SEC13.json. Suspected cause: Not confirmed.
 
-**36 (High).** Steps: Select site-01 and site-02, ask both payloads. Expected: 101 and 102 kg. Actual: Refusal: "sources disagree". Log: evidence/B02.json, B05.json. Suspected cause: Not confirmed.
+**36 (High).** Steps: Select site-01 and site-02, ask both payloads. Expected: 101 and 102 kg. Actual: Refusal: "sources disagree". Log: evidence/B02.json, B05.json. Cause (confirmed): "The measured payload is ..." was compared across sites, because the site is named one sentence earlier; `SITE-01` and `SITE-02` were also read as the numbers 01 and 02.
 
 **37 (High).** Steps: pages-005.pdf: ask which identifier is on the PAGEMARKER05 passage. Expected: PAGEMARKER05. Actual: "... is [C1]." Log: evidence/PG005.json. Suspected cause: Not confirmed.
 

@@ -4706,3 +4706,30 @@ show in this one run). Each answer took about 3 seconds or less; exact times
 were not recorded. Limit: the model rarely starts with the one direct sentence.
 It groups items with labels and one marker per line, but the opening sentence
 is not reliable on this model.
+
+---
+
+## DD-117. Do not compare statements about different identifiers
+
+**What.** The conflict check (DD-074) now finds the identifier each sentence is
+about, such as `SITE-01`: the one in the sentence, or the last one named before
+it in the same passage. A pair is skipped when both sides have an identifier
+with the same prefix and share no number. This applies to the rule detector and
+the LLM detector. Years (`POL-2024`) and revisions (`REV-01`) are not counted,
+because they name a version of one subject.
+
+**Why.** Bug 36. "The measured payload is 101 kilograms" (SITE-01) and "... 102
+kilograms" (SITE-02) were reported as a conflict, so the question was refused.
+The site is named one sentence earlier, so neither detector used it.
+
+**Alternatives.** Only tell the model in the prompt: the rule detector would
+still be wrong, and a small model may not follow it. Compare only identifiers
+named in the question: "What is the payload at each site?" would still fail.
+
+**Limits.** Subjects without such an identifier ("North Plant", "South Plant")
+can still be reported as a conflict. Two versions of one document that carry
+different identifiers (`DOC-118`, `DOC-131`) are not compared.
+
+**How it is checked.** `TestSubjects` in `tests/test_conflicts.py`, for both
+detectors: different sites do not conflict; two values for one site, and
+versions of one document, still do.

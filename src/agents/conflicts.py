@@ -14,6 +14,9 @@ agent decision (DD-055):
   code, never taken from the model. Unusable output is ``unavailable`` and
   asserts no conflict.
 
+Neither compares sentences about different identifiers, such as SITE-01 and
+SITE-02 (DD-117).
+
 :func:`apply_policy` is DD-074 section 3, applied by code:
 
 * no conflict: the answer is unchanged;
@@ -56,6 +59,11 @@ _DATE = re.compile(
 _NUM = re.compile(r"(?<![\w.])-?\d[\d,]*(?:\.\d+)?(?:\s?%)?")
 #: Two or more capitalised words in a row: a name, a place, an organisation.
 _ENTITY = re.compile(r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+\b")
+#: An identifier such as SITE-01. Years and revisions name a version of one
+#: subject, not another subject, so they do not match.
+_IDENTIFIER = re.compile(
+    r"\b(?!(?:REV|VER|VERSION|ISSUE|EDITION)-)([A-Z]{2,})-(?!(?:19|20)\d\d\b)(\d+)\b"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -185,10 +193,24 @@ class _Sentence:
     text: str
     values: dict[str, dict[str, str]]
     anchor: frozenset[str]
+    #: ``{prefix: numbers}`` of the identifiers the sentence is about.
+    subject: dict[str, set[str]]
 
     @property
     def document_id(self) -> str:
         return self.retrieved.chunk.document_id
+
+
+def _identifiers(sentence: str) -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {}
+    for prefix, number in _IDENTIFIER.findall(sentence):
+        found.setdefault(prefix, set()).add(number)
+    return found
+
+
+def _different_subjects(a: _Sentence, b: _Sentence) -> bool:
+    """Both name an identifier of one type (SITE-01, SITE-02) and share none."""
+    return any(a.subject[p].isdisjoint(b.subject[p]) for p in a.subject.keys() & b.subject.keys())
 
 
 def _candidate_sentences(question: str, retrieved: Sequence[RetrievedChunk]) -> list[_Sentence]:
@@ -197,13 +219,16 @@ def _candidate_sentences(question: str, retrieved: Sequence[RetrievedChunk]) -> 
     out = []
     for item in retrieved:
         body = item.chunk.text
+        subject: dict[str, set[str]] = {}
         for text in sentences(body.replace("\n", " ")):
+            # A sentence without an identifier is about the last one named.
+            subject = _identifiers(text) or subject
             values = extract_values(text)
             if not any(values.values()):
                 continue
             anchored = anchor(text, values)
             if asked & anchored:
-                out.append(_Sentence(item, text, values, anchored))
+                out.append(_Sentence(item, text, values, anchored, subject))
     return out
 
 
@@ -222,7 +247,7 @@ def _differing_kind(a: _Sentence, b: _Sentence) -> tuple[str, tuple[str, ...], t
 def _cross_document_pairs(found: list[_Sentence]):
     for i, a in enumerate(found):
         for b in found[i + 1 :]:
-            if a.document_id != b.document_id:
+            if a.document_id != b.document_id and not _different_subjects(a, b):
                 yield a, b
 
 
