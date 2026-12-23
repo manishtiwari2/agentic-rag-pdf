@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-23 | #120 | 982aaf5 | Bug 42: the PDF parser writes fractions and roots on one line (DD-121). REAL04 now passes. Older PDFs must be uploaded again | Manish |
 | 2026-12-23 | #117 | 86460b8 | Bug 33: code compares the table cells for highest, lowest and how much higher (DD-120). LAY03, NUM04 now pass | Manish |
 | 2026-12-23 | #115 | c57227c | Bug 37: the answer no longer gives a citation tag in place of the value (DD-119). PG010, PG025 now pass; PG005 still fails (bug 43) | Manish |
 | 2026-12-23 | #114 | d6fe8e5 | Bug 32: fewer wrong refusals (DD-118). Q11, Q12, NUM01, VER02, PERF02 now pass; PG005 still fails | Manish |
