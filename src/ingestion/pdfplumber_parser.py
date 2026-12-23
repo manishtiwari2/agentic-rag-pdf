@@ -142,11 +142,11 @@ class PdfPlumberParser(BaseParser):
         self, page, table_bboxes: list[tuple[float, float, float, float]]
     ) -> list[dict]:
         """Lines of prose, with the geometry and font facts blocks need."""
-        if self.config.linear_formulas:
-            chars = linear_formulas(page.chars, [*page.lines, *page.rects])
-            page = page.filter(lambda _: True)
-            page.objects["char"] = chars
         try:
+            if self.config.linear_formulas:
+                chars = linear_formulas(page.chars, [*page.lines, *page.rects])
+                page = page.filter(lambda _: True)
+                page.objects["char"] = chars
             extracted = page.extract_text_lines(
                 layout=False, strip=True, return_chars=True
             )
