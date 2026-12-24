@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-24 | #150 | 3d85a14 | 28 web UI fixes (DD-131) and new bug 47. Merged before CI finished. Tag `v1.10-demo` | Manish |
 | 2026-12-24 | #132 | adc7f3f | Issue #53: `agents.max_loop_seconds`, an optional time limit for the agent loop, off by default (DD-130). Not in tag `v1.9-demo` | Manish |
 | 2026-12-24 | #148 | 032affc | Bug 46: CI on `main` was red. Fixed the baseline tests, 2 mypy errors and `COLAB_REF`. No tag | Manish |
 | 2026-12-24 | #146 | 5dd0a9a | Docs only: bug 26 did not reproduce on a fake résumé (stays open), and new bug 45 (short résumé rejected as not English). No tag; the Colab demo stays on `v1.9-demo` | Manish |
