@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-24 | #126 | a937f44 | Bug 43: the app asks once more when the model refuses a code it was shown (DD-122). PG005 now passes. Not in tag `v1.3-demo` | Manish |
 | 2026-12-23 | #124 | 9266ac4 | Formula errors stay inside the parser's error handling; fixes the CI failure after #120. Not in tag `v1.3-demo` | Manish |
 | 2026-12-23 | #122 | 95fe48d | The Colab demo clones tag `v1.3-demo` (on this commit), with the fixes for bugs 36, 32, 37, 33 and 42. Kaggle stays on `v1.2-answer-style` | Manish |
 | 2026-12-23 | #120 | 982aaf5 | Bug 42: the PDF parser writes fractions and roots on one line (DD-121). REAL04 now passes. Older PDFs must be uploaded again | Manish |
