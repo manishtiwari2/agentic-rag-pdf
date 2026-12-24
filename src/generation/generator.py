@@ -41,6 +41,8 @@ from .table_calculator import (
 
 #: "The identifier is [C1]": a marker stands where the value should be (DD-119).
 _MARKER_AS_VALUE = re.compile(r"\b(?:is|are|was|were)\s*:?\s*\[C\d", re.IGNORECASE)
+#: A code such as PAGEMARKER01 or INV-2024 (DD-122).
+_CODE = re.compile(r"\b[A-Z]{2,}[-_]?\d+\b")
 
 
 @dataclass(frozen=True)
@@ -147,18 +149,21 @@ class GroundedGenerator:
         verdict = detect_abstention(resolution.answer)
         model_calls = 1
         uncited = not resolution.citations
-        if (
-            self.retry_incomplete
-            and not verdict.abstained
-            and (uncited or _MARKER_AS_VALUE.search(resolution.answer))
-            and can_spend(1, keep=1)
-        ):
-            if uncited:
+        # The model can refuse although the code it was asked about is shown.
+        refused_code = verdict.abstained and not set(
+            _CODE.findall(question)
+        ).isdisjoint(_CODE.findall("\n".join(text for _, text in blocks)))
+        broken = not verdict.abstained and (
+            uncited or _MARKER_AS_VALUE.search(resolution.answer)
+        )
+        if self.retry_incomplete and (refused_code or broken) and can_spend(1, keep=1):
+            reminded = build_value_retry_prompt(prompt)
+            if refused_code:
+                raw = self.backend.generate(SYSTEM_PROMPT, reminded)
+            elif uncited:
                 raw = self.backend.generate(CITATION_RETRY_SYSTEM_PROMPT, prompt)
             else:
-                raw = self.backend.generate(
-                    VALUE_RETRY_SYSTEM_PROMPT, build_value_retry_prompt(prompt)
-                )
+                raw = self.backend.generate(VALUE_RETRY_SYSTEM_PROMPT, reminded)
             resolution = resolve_citations(raw, evidence)
             verdict = detect_abstention(resolution.answer)
             model_calls += 1

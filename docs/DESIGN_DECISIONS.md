@@ -4860,3 +4860,25 @@ they can be searched. Benchmark runs were not repeated.
 root, an unknown glyph, an underline, table rules, a root without a bar, and the
 setting. The parsed text of the first 24 pages of 8 research papers was compared
 before and after: formulas changed, tables and normal sentences did not.
+
+## DD-122. Ask again when the model refuses a code it was shown
+
+**What.** When the model refuses, and the question names a code such as
+`PAGEMARKER01` that is in the passages, the web app asks once more. The retry
+keeps the same system prompt and puts the DD-119 reminder just before the
+answer. A second refusal stays a refusal. A code here is two or more capital
+letters and then digits, with `-` or `_` allowed between them.
+
+**Why.** Bug 43. With five passages that differ only in the code, and the asked
+one first, the model refused. With the asked one in another place it answered,
+so the text was not the problem.
+
+**Alternatives.** Retry every refusal: slower, and more chances to answer a
+question that has no answer. A rule in the system prompt: changes every answer.
+
+**Limits.** Other code shapes are not found. A refusal about a shown code costs
+one more model call, also when the refusal was right.
+
+**How it is checked.** `tests/test_interactive_answers.py`: retried and
+answered, refused twice, and no retry without a shown code. With the real model,
+six questions with no answer were still refused with the reminder.
