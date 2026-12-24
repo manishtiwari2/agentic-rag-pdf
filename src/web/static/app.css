@@ -261,5 +261,7 @@ dialog::backdrop { background: rgba(27, 42, 65, .45); }
   .messages > .message-user { max-width: 90%; }
   .hint { display: none; }
   .composer-tools { justify-content: space-between; }
-  .popover { position: fixed; left: .7rem; right: .7rem; bottom: 5rem; width: auto; }
+  /* The source list opens above its button, so the button gets its own row. */
+  .popover-wrap { flex-basis: 100%; }
+  .popover { right: 0; width: auto; max-height: min(22rem, 40dvh); }
 }

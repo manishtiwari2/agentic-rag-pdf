@@ -4951,7 +4951,22 @@ column, and parser messages hold file names and command line hints.
 **How it is checked.** `tests/test_scanned_gate.py`, and on the laptop: BAD04,
 BAD05, BAD13 and BAD14.
 
-## DD-127. Stop the agent loop on time and answer with what it has
+## DD-127. On a phone the source list opens above its button
+
+**What.** Up to 760px wide, the Sources button gets its own row, and the list
+opens above it at the full width of the message box, at most 40% of the screen
+height.
+
+**Why.** Bug 40. The list was pinned 5rem from the bottom of the screen, but the
+button is higher than that, so the list covered it.
+
+**Alternatives.** A bigger fixed distance: the button moves when the question box
+grows. Placing the list with a script: more code for what CSS can do.
+
+**How it is checked.** `tests/test_web_css.py`, and in Chrome on the laptop at
+375x740, 640x360, 683x384 and 760x500.
+
+## DD-128. Stop the agent loop on time and answer with what it has
 
 **What.** `agents.max_loop_seconds` limits the time of the retrieval loop. When
 it has passed, the loop starts no new round, answers from the evidence found so

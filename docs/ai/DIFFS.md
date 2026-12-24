@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-24 | #140 | 7228aca | Bug 40: on phones and at 200% zoom the source list opens above the Sources button (DD-127). Tag `v1.7-demo` is on this commit; the Colab demo clones it | Manish |
 | 2026-12-24 | #138 | 0f3d5ea | Bug 30: a rejected PDF says why, with new codes `no_text_pdf` and `encrypted_pdf` (DD-126). Tag `v1.6-demo` is on this commit; the Colab demo clones it | Manish |
 | 2026-12-24 | #136 | f08d187 | Bug 44: every HTTP request gets a new request ID, so questions work after a large upload (DD-125). Tag `v1.5-demo` is on this commit; the Colab demo clones it | Manish |
 | 2026-12-24 | #133 | a4eefce | Bug 39: a reopened chat ticks only its own sources, and a new chat at most 20 (DD-124, migration `0006`). Not in tag `v1.4-demo` | Manish |
