@@ -8,6 +8,7 @@ Add a row per merged PR. If no AI was used, write "none". A human
 
 | Date | PR / task | Subsystem | AI tool and model | Human reviewer |
 |---|---|---|---|---|
+| 2026-12-24 | #142 | Sideways pages in `src/ingestion/pdfplumber_parser.py` and `highlight.py`, test, DD-128, tag `v1.8-demo` | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-24 | #140 | Phone layout of the source list in `src/web/static/app.css`, test, DD-127, tag `v1.7-demo` | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-24 | #138 | Upload error codes and messages in `src/api/` and `src/web/`, tests, DD-126, tag `v1.6-demo` | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-24 | #136 | New request ID per HTTP request in `src/request_log.py` and `src/api/app.py`, test, DD-125, tag `v1.5-demo` | Claude Code, Sonnet 5.6 | Manish |
