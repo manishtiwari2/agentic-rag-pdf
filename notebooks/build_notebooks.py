@@ -43,7 +43,7 @@ COLAB_DEMO = HERE / "colab_demo.ipynb"
 #: The tag the Kaggle run measures (DD-034).
 KAGGLE_REF = "v1.2-answer-style"
 #: The tag the Colab demo runs. Move it when the demo needs newer code.
-COLAB_REF = "v1.9-demo"
+COLAB_REF = "v1.10-demo"
 #: The Docling requirement of pyproject.toml and the Ollama version of docker-compose.yml.
 DOCLING_SPEC = "docling>=2.157,<3"
 OLLAMA_VERSION = "0.40.19"
