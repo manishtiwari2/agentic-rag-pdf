@@ -4936,7 +4936,22 @@ notebook and every other way to start the API would each need it.
 **How it is checked.** `tests/test_safety.py`, and on the laptop: upload a PDF
 over 64 KiB, then ask three questions.
 
-## DD-126. Stop the agent loop on time and answer with what it has
+## DD-126. A rejected PDF says why
+
+**What.** Two new job error codes: `encrypted_pdf` and `no_text_pdf`. The worker
+and the API map `EncryptedPDFError` and `EmptyDocumentError` to them. The Library
+and chat upload lists show a reason and the next step for each.
+
+**Why.** Bug 30. The parser knew the reason, but both became `invalid_pdf`, so
+the user only read "The PDF could not be accepted."
+
+**Alternatives.** Store the parser's message in the job row: it needs a new
+column, and parser messages hold file names and command line hints.
+
+**How it is checked.** `tests/test_scanned_gate.py`, and on the laptop: BAD04,
+BAD05, BAD13 and BAD14.
+
+## DD-127. Stop the agent loop on time and answer with what it has
 
 **What.** `agents.max_loop_seconds` limits the time of the retrieval loop. When
 it has passed, the loop starts no new round, answers from the evidence found so
