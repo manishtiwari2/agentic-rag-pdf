@@ -7,5 +7,7 @@ def test_table_marks_are_removed_for_display():
 
 
 def test_text_that_is_not_a_table_row_is_kept():
-    passage = "GATE 2027 IIT Madras | Organizing Institute\n| open line\n--- not a table"
+    passage = (
+        "GATE 2027 IIT Madras | Organizing Institute\n| open line\n--- not a table"
+    )
     assert _readable(passage) == passage

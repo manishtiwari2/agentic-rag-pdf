@@ -23,7 +23,9 @@ router = APIRouter(include_in_schema=False)
 
 def _account(request: Request) -> Identity | None:
     try:
-        return request.app.state.accounts.authenticate(request.cookies.get(SESSION_COOKIE))
+        return request.app.state.accounts.authenticate(
+            request.cookies.get(SESSION_COOKIE)
+        )
     except ApiError as exc:
         if exc.status != 401:
             raise
@@ -32,8 +34,12 @@ def _account(request: Request) -> Identity | None:
 
 def _page(request: Request, name: str, account: Identity | None = None, **context):
     return templates.TemplateResponse(
-        request=request, name=name, context={
-            "account": account, "csrf": request.cookies.get(CSRF_COOKIE, "") if account else "", **context,
+        request=request,
+        name=name,
+        context={
+            "account": account,
+            "csrf": request.cookies.get(CSRF_COOKIE, "") if account else "",
+            **context,
         },
     )
 
@@ -46,7 +52,9 @@ def _sign_in(request: Request):
 
 @router.get("/")
 def index(request: Request):
-    return RedirectResponse("/library" if _account(request) else "/login", status_code=303)
+    return RedirectResponse(
+        "/library" if _account(request) else "/login", status_code=303
+    )
 
 
 @router.get("/login")
@@ -63,9 +71,15 @@ def library_page(request: Request):
     if account is None:
         return _sign_in(request)
     state = request.app.state
-    return _page(request, "library.html", account, active="library",
-                 documents=state.library.list_documents(account.user_id), jobs=state.jobs.status(account.user_id),
-                 upload_limit=state.library.config.ingestion.max_upload_mb)
+    return _page(
+        request,
+        "library.html",
+        account,
+        active="library",
+        documents=state.library.list_documents(account.user_id),
+        jobs=state.jobs.status(account.user_id),
+        upload_limit=state.library.config.ingestion.max_upload_mb,
+    )
 
 
 @router.get("/fragments/documents")
@@ -73,8 +87,12 @@ def document_fragment(request: Request):
     account = _account(request)
     if account is None:
         return _sign_in(request)
-    return _page(request, "documents.html", account,
-                 documents=request.app.state.library.list_documents(account.user_id))
+    return _page(
+        request,
+        "documents.html",
+        account,
+        documents=request.app.state.library.list_documents(account.user_id),
+    )
 
 
 @router.get("/fragments/uploads")
@@ -82,7 +100,12 @@ def job_fragment(request: Request):
     account = _account(request)
     if account is None:
         return _sign_in(request)
-    return _page(request, "uploads.html", account, jobs=request.app.state.jobs.status(account.user_id))
+    return _page(
+        request,
+        "uploads.html",
+        account,
+        jobs=request.app.state.jobs.status(account.user_id),
+    )
 
 
 @router.get("/fragments/upload-targets")
@@ -90,8 +113,12 @@ def upload_targets(request: Request):
     account = _account(request)
     if account is None:
         return _sign_in(request)
-    return _page(request, "upload_targets.html", account,
-                 documents=request.app.state.library.list_documents(account.user_id))
+    return _page(
+        request,
+        "upload_targets.html",
+        account,
+        documents=request.app.state.library.list_documents(account.user_id),
+    )
 
 
 @router.get("/fragments/sources")
@@ -99,12 +126,19 @@ def source_fragment(request: Request, selected: UUID | None = None):
     account = _account(request)
     if account is None:
         return _sign_in(request)
-    return _page(request, "sources.html", account, selected=[selected] if selected else None,
-                 documents=request.app.state.library.list_documents(account.user_id))
+    return _page(
+        request,
+        "sources.html",
+        account,
+        selected=[selected] if selected else None,
+        documents=request.app.state.library.list_documents(account.user_id),
+    )
 
 
 @router.get("/chat")
-def chat_page(request: Request, chat_id: UUID | None = None, version: UUID | None = None):
+def chat_page(
+    request: Request, chat_id: UUID | None = None, version: UUID | None = None
+):
     account = _account(request)
     if account is None:
         return _sign_in(request)
@@ -113,13 +147,32 @@ def chat_page(request: Request, chat_id: UUID | None = None, version: UUID | Non
     if version is not None:
         state.library.require_versions(account.user_id, [version])
     messages = state.history.read(account.user_id, chat_id) if chat_id else []
-    selected = [version] if version else state.history.sources(account.user_id, chat_id) if chat_id else None
-    names = {str(item.id): document["name"] for document in documents for item in document["versions"]}
+    selected = (
+        [version]
+        if version
+        else state.history.sources(account.user_id, chat_id)
+        if chat_id
+        else None
+    )
+    names = {
+        str(item.id): document["name"]
+        for document in documents
+        for item in document["versions"]
+    }
     return _page(
-        request, "chat.html", account, active="chat", documents=documents, selected=selected,
-        chats=state.history.list_chats(account.user_id), chat_id=chat_id, messages=messages,
-        names=names, refusal=ABSTENTION_SENTENCE,
-        max_question_chars=state.max_question_chars, upload_limit=state.library.config.ingestion.max_upload_mb,
+        request,
+        "chat.html",
+        account,
+        active="chat",
+        documents=documents,
+        selected=selected,
+        chats=state.history.list_chats(account.user_id),
+        chat_id=chat_id,
+        messages=messages,
+        names=names,
+        refusal=ABSTENTION_SENTENCE,
+        max_question_chars=state.max_question_chars,
+        upload_limit=state.library.config.ingestion.max_upload_mb,
     )
 
 
@@ -136,27 +189,51 @@ def _readable(passage: str) -> str:
     return "\n".join(lines)
 
 
-def _cited_context(request: Request, account: Identity, version_id: UUID, chunk_id: str, number: int) -> dict:
-    source = request.app.state.library.citation_source(account.user_id, version_id, chunk_id, number)
+def _cited_context(
+    request: Request, account: Identity, version_id: UUID, chunk_id: str, number: int
+) -> dict:
+    source = request.app.state.library.citation_source(
+        account.user_id, version_id, chunk_id, number
+    )
     preview, highlighted = "", False
     try:
-        png, highlighted = render_highlight(source.pdf, number, source.text, ocr=source.ocr)
+        png, highlighted = render_highlight(
+            source.pdf, number, source.text, ocr=source.ocr
+        )
         preview = b64encode(png).decode("ascii")
     except PDFReadError:
-        logging.getLogger(__name__).warning("Could not render cited PDF page %s", number)
+        logging.getLogger(__name__).warning(
+            "Could not render cited PDF page %s", number
+        )
     return {
-        "source": source, "passage": _readable(source.text), "version_id": version_id, "chunk_id": chunk_id, "number": number,
-        "preview": preview, "highlighted": highlighted,
+        "source": source,
+        "passage": _readable(source.text),
+        "version_id": version_id,
+        "chunk_id": chunk_id,
+        "number": number,
+        "preview": preview,
+        "highlighted": highlighted,
     }
 
 
 @router.get("/citations/{version_id}/{chunk_id}/pages/{number}", name="cited_page")
-def cited_page(request: Request, version_id: UUID, chunk_id: str, number: int, chat_id: UUID | None = None):
+def cited_page(
+    request: Request,
+    version_id: UUID,
+    chunk_id: str,
+    number: int,
+    chat_id: UUID | None = None,
+):
     account = _account(request)
     if account is None:
         return _sign_in(request)
-    return _page(request, "citation.html", account, chat_id=chat_id,
-                 **_cited_context(request, account, version_id, chunk_id, number))
+    return _page(
+        request,
+        "citation.html",
+        account,
+        chat_id=chat_id,
+        **_cited_context(request, account, version_id, chunk_id, number),
+    )
 
 
 @router.get("/fragments/citations/{version_id}/{chunk_id}/pages/{number}")
@@ -164,5 +241,10 @@ def citation_fragment(request: Request, version_id: UUID, chunk_id: str, number:
     account = _account(request)
     if account is None:
         return _sign_in(request)
-    return _page(request, "citation_body.html", account,
-                 **_cited_context(request, account, version_id, chunk_id, number), panel=True)
+    return _page(
+        request,
+        "citation_body.html",
+        account,
+        **_cited_context(request, account, version_id, chunk_id, number),
+        panel=True,
+    )
