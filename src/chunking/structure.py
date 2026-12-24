@@ -119,16 +119,20 @@ class StructureAwareChunker(Chunker):
             text = item.text()
             if not text.strip():
                 continue
+            pages = item.pages()
+            # Only a chunk over several pages needs to say which text is where.
+            where = {"page_starts": item.page_starts()} if len(pages) > 1 else {}
             chunks.append(
                 self._build(
                     document,
                     len(chunks),
                     text,
-                    item.pages(),
+                    pages,
                     item.section,
                     kind=item.kind,
                     section_path=item.section_path,
                     page_span=list(item.page_span()),
+                    **where,
                 )
             )
         return chunks
@@ -157,6 +161,19 @@ class _PendingChunk:
         parts = [self.prefix] if self.prefix else []
         parts.extend(piece.text.strip() for piece in self.pieces if piece.text.strip())
         return "\n\n".join(parts)
+
+    def page_starts(self) -> list[list[int]]:
+        """``[offset in text(), page]`` for each page's part, for citations."""
+        starts: list[list[int]] = []
+        at = len(self.prefix) + 2 if self.prefix else 0
+        for piece in self.pieces:
+            text = piece.text.strip()
+            if not text:
+                continue
+            lead = len(piece.text) - len(piece.text.lstrip())
+            starts.extend([at + max(offset - lead, 0), page] for offset, page in piece.page_offsets)
+            at += len(text) + 2
+        return starts
 
     def pages(self) -> tuple[int, ...]:
         return tuple(sorted({page for piece in self.pieces for page in piece.pages}))
