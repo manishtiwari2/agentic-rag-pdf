@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-24 | #146 | 5dd0a9a | Docs only: bug 26 did not reproduce on a fake résumé (stays open), and new bug 45 (short résumé rejected as not English). No tag; the Colab demo stays on `v1.9-demo` | Manish |
 | 2026-12-24 | #144 | a3b64f6 | Bug 29: a citation names the page that holds the fact, not the whole chunk range (DD-129). PDFs uploaded before it must be uploaded again. Tag `v1.9-demo` is on this commit; the Colab demo clones it | Manish |
 | 2026-12-24 | #142 | dd23d22 | Bug 34: a sideways page is turned upright before it is read (DD-128). Bug 35: SEC13 question changed. Tag `v1.8-demo` is on this commit; the Colab demo clones it | Manish |
 | 2026-12-24 | #140 | 7228aca | Bug 40: on phones and at 200% zoom the source list opens above the Sources button (DD-127). Tag `v1.7-demo` is on this commit; the Colab demo clones it | Manish |
