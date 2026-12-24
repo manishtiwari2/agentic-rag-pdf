@@ -847,6 +847,7 @@ class AgenticRAGPipeline(HybridRAGPipeline):
         merged: list[RetrievedChunk] = []
         merged_pre: list[RetrievedChunk] = []
 
+        started = time.perf_counter()
         for iteration in range(1, cap + 1):
             state.iteration = iteration
             round_ = RetrievalRound(iteration=iteration, queries=list(pending))
@@ -910,6 +911,13 @@ class AgenticRAGPipeline(HybridRAGPipeline):
             if decision.next_action == RETRIEVE_AGAIN and can_retrieve_again:
                 pending = self.refiner.refine(question, decision, issued)  # type: ignore[union-attr]
                 if pending:
+                    if (
+                        agents.max_loop_seconds is not None
+                        and time.perf_counter() - started >= agents.max_loop_seconds
+                    ):
+                        state.stop_reason = "time_budget"
+                        action = ANSWER
+                        break
                     continue
             if (
                 agents.prefer_rules
