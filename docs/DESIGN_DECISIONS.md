@@ -5044,3 +5044,23 @@ started is not cut. The "sources disagree" warning is still lost on reload.
 **How it is checked.** `tests/test_web_passage.py` for the passage cleaning,
 `tests/test_api.py` and `tests/test_web_css.py` for the pages, and a manual check
 at 1440px and 375px.
+
+---
+
+## DD-132. The notebooks warm the model with a real answer
+
+**What.** The Ollama cell installs `zstd` before the Ollama installer. After the
+pull it asks the model one long prompt and waits up to 10 minutes.
+
+**Why.** Ollama 0.40.19 needs `zstd` to unpack, and Colab does not have it. On a
+Colab T4 the first answer after a load took over 60 s, so the first question
+timed out. Loading the model alone did not prevent this.
+
+**Alternatives.** A longer model timeout: every slow call would then wait longer.
+Asking a test question by hand before the demo: easy to forget.
+
+**Limits.** The setup can take about a minute longer. Kaggle uses the same cell and
+was not run.
+
+**How it is checked.** `tests/test_notebooks.py`, and a fresh Colab run: the
+first question took 15.7 s.

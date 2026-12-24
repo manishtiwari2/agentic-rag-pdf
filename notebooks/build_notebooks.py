@@ -787,6 +787,7 @@ sh(sys.executable, "-m", "pip", "install", "-q", "-r", "requirements-models.txt"
 
 OLLAMA = '''
 OLLAMA_VERSION = "{ollama}"   # the version docker-compose.yml pins
+sh("apt-get", "install", "-y", "-qq", "zstd")   # the Ollama installer unpacks with it
 subprocess.run("curl -fsSL https://ollama.com/install.sh | sh", shell=True, check=True,
                env=dict(os.environ, OLLAMA_VERSION=OLLAMA_VERSION))
 # Keep the model loaded: a cold load takes longer than the app waits for a first reply.
@@ -804,8 +805,10 @@ else:
 from src.api.settings import Settings
 MODEL = Settings.llm_model    # the same model the app serves
 sh("ollama", "pull", MODEL)
-urllib.request.urlopen(urllib.request.Request(  # load it onto the GPU now, not on the first question
-    "http://127.0.0.1:11434/api/generate", data=json.dumps({{"model": MODEL}}).encode()), timeout=600).close()
+# Answer once now: the first answer after a load takes longer than the app waits.
+WARM_UP = {{"model": MODEL, "prompt": "Hello. " * 200, "stream": False, "options": {{"num_predict": 8}}}}
+urllib.request.urlopen(urllib.request.Request(
+    "http://127.0.0.1:11434/api/generate", data=json.dumps(WARM_UP).encode()), timeout=600).close()
 sh("ollama", "ps")
 '''
 
