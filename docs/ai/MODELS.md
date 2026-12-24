@@ -8,6 +8,7 @@ Add a row per merged PR. If no AI was used, write "none". A human
 
 | Date | PR / task | Subsystem | AI tool and model | Human reviewer |
 |---|---|---|---|---|
+| 2026-12-24 | #133 | Saved chat sources in `src/api/history.py`, `src/web/`, migration `0006`, tests, DD-124 | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-24 | #130 | Model load in `docker-compose.yml`, compose test, DD-123 | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-24 | #128 | Own tag `v1.4-demo` for the Colab demo in `notebooks/build_notebooks.py` | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-24 | #126 | Second try after a refusal in `src/generation/generator.py`, tests, DD-122 | Claude Code, Sonnet 5.6 | Manish |
