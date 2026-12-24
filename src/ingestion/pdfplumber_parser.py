@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import io
 import logging
+import math
 import statistics
+from collections import Counter
 
 from ..config import IngestionConfig
 from ..errors import EncryptedPDFError, PDFReadError
@@ -41,6 +43,13 @@ _BLOCK_GAP_RATIO = 1.6
 _FONT_CHANGE_RATIO = 0.12
 #: Substrings that mark a bold face in a PostScript font name.
 _BOLD_MARKERS = ("bold", "black", "heavy", "semib", "-bd", "bd")
+#: How pdfplumber must read text that runs at each angle. Its defaults put
+#: sideways lines in the wrong order and reverse upside-down ones.
+_DIRECTIONS = {
+    90: {"line_dir_rotated": "ltr", "char_dir_rotated": "btt"},
+    180: {"line_dir": "btt", "char_dir": "rtl"},
+    270: {"line_dir_rotated": "rtl", "char_dir_rotated": "ttb"},
+}
 
 
 class PdfPlumberParser(BaseParser):
@@ -94,6 +103,7 @@ class PdfPlumberParser(BaseParser):
     # -- per page -----------------------------------------------------------
 
     def _extract_page(self, page, page_number: int) -> RawPage:
+        page = _upright(page)
         raw = RawPage(page_number=page_number, height=float(page.height or 0.0))
         raw.image_count = len(page.images or [])
         if self.config.drop_hidden_text:
@@ -227,6 +237,40 @@ class PdfPlumberParser(BaseParser):
             if rendered:
                 results.append((rendered, bbox))  # type: ignore[arg-type]
         return results
+
+
+# ---------------------------------------------------------------------------
+# Sideways pages (DD-128)
+# ---------------------------------------------------------------------------
+
+
+def _text_angle(chars) -> int:
+    """The angle most characters run at on the shown page: 0, 90, 180 or 270."""
+    angles = Counter(
+        round(math.degrees(math.atan2(c["matrix"][1], c["matrix"][0])) / 90) * 90 % 360
+        for c in chars
+    )
+    return angles.most_common(1)[0][0] if angles else 0
+
+
+def reading_directions(chars) -> dict[str, str]:
+    """pdfplumber arguments that read most of the page's text in order."""
+    return _DIRECTIONS.get(_text_angle(chars), {})
+
+
+def _upright(page):
+    """The page turned so that most of its text reads left to right."""
+    angle = _text_angle(page.chars)
+    if not angle:
+        return page
+    turned = (page.rotation + angle) % 360
+    page.page_obj.rotate = page.page_obj.attrs["Rotate"] = turned
+    return type(page)(
+        page.pdf,
+        page.page_obj,
+        page_number=page.page_number,
+        initial_doctop=page.initial_doctop,
+    )
 
 
 # ---------------------------------------------------------------------------

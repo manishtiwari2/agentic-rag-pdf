@@ -8,6 +8,7 @@ import unicodedata
 from difflib import SequenceMatcher
 
 from ..errors import PDFReadError
+from .pdfplumber_parser import reading_directions
 
 _WORD = re.compile(r"[^\W_]+")
 _FIX_DASH = re.compile(r"(?<=\w)-\s*\n\s*(?=\w)")
@@ -45,7 +46,7 @@ def render_highlight(data: bytes, number: int, passage: str, *, ocr: bool = Fals
             if not math.isfinite(extent) or extent <= 0:
                 raise PDFReadError("This PDF page has invalid dimensions.")
             image = page.to_image(resolution=min(144, 72 * 1800 / extent), antialias=True)
-            words = page.extract_words()
+            words = page.extract_words(**reading_directions(page.chars))
             matches = _matched_words(passage, words)
             for word in matches:
                 image.draw_rect(word, fill=(255, 189, 35, 95), stroke=None)
