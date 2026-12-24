@@ -7,7 +7,7 @@ Type: bug, AI mistake (hallucinated or wrong AI output), or regression.
 |---|---|---|---|---|---|
 | 43 | 2026-12-23 | bug | Medium. In `pages-005.pdf` the PAGEMARKER01 question is refused, although page 1 has the marker (PG005). The same question passes in `pages-010.pdf` and `pages-025.pdf`. | model output; `src/generation/generator.py` | Fixed on `fix/marker-refusal` (DD-122). The model itself refused when the asked passage came first; the app now asks once more. |
 | 42 | 2026-12-22 | AI mistake | High. Asked for a formula from a paper, the answer gives a wrong one with a correct page citation (REAL04). Steps below. | PDF text extraction: `src/ingestion/pdfplumber_parser.py` lost the fraction and root bars | Fixed on `fix/formula-text` (DD-121). The parser now writes fractions and roots on one line, or `[formula not readable]`. REAL04 passed twice in the app. PDFs uploaded before this fix must be uploaded again. |
-| 41 | 2026-12-22 | bug | Critical. Laptop Compose: the first questions after 5 idle minutes all fail with "Model call timed out". See detail below. | `docker-compose.yml`, `src/config.py:386`, `src/api/llm.py:70` | Open |
+| 41 | 2026-12-22 | bug | Critical. Laptop Compose: the first questions after 5 idle minutes all fail with "Model call timed out". See detail below. | `docker-compose.yml`, `src/config.py:386`, `src/api/llm.py:70` | Fixed on `fix/cold-model` (DD-123). The model is loaded at start and never unloaded. |
 | 40 | 2026-12-22 | bug | Low. On mobile and 200% zoom the source list covers the Sources button. Steps below. | chat page | Open. |
 | 39 | 2026-12-22 | bug | Medium. Reopening a chat ticks every document, not the chat's sources. Steps below. | `src/web/templates/sources.html` | Open. |
 | 38 | 2026-12-22 | bug | Critical. The `api` container is OOM-killed (exit 137, 2.5 GiB limit) under normal use and restarts; open requests and answer streams are cut. Seen 4 times (also during browser chat tests); one time on a question right after uploading `01MiB.pdf`, with about 2.3 GiB already in use. | `docker-compose.laptop.yml` memory limit; memory held by the API process | Open. Cause of the growth not confirmed. |
@@ -64,6 +64,7 @@ Known flake: issue #46 (a test fails only on Python 3.10).
 - Logs: Ollama `llama-server started in 57.87 seconds`, then `500 | 1m0s POST /v1/chat/completions`. A manual load took 76 s.
 - Likely cause: the model load is longer than the 60 s call limit, and Ollama cancels a load when the client leaves. Compose does not set `OLLAMA_KEEP_ALIVE` or preload the model (bug 22 fixed this for Colab only).
 - Note: other programs were using the CPU during this run, which makes the load slower.
+- Cause (confirmed): with a 5 s limit on an unloaded model, 3 of 3 calls failed and Ollama logged "client connection closed before llama-server finished loading, aborting load". `/ready` said ready. After the fix, a restart and a 10 minute wait both gave answers.
 
 ## Bugs 29-38: steps (QA run, 2026-12-22, evidence in output/qa/)
 
