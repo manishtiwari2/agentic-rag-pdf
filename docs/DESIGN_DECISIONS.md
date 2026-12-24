@@ -4903,3 +4903,20 @@ is true when Ollama's model process is killed (bug 31).
 
 **How it is checked.** `tests/test_compose_config.py`, and on the laptop:
 restart the stack, ask once, wait 10 minutes, ask again.
+
+## DD-124. A chat remembers the sources ticked for its last question
+
+**What.** `chats.version_ids` holds the versions ticked for the last question.
+A reopened chat ticks those. A new chat ticks the newest version of each of the
+20 most recently added documents. 20 is the limit for one question.
+
+**Why.** Bug 39. The ticks were not saved, so a reopened chat ticked every
+document. With more than 20 documents, the first question was refused until the
+user unticked some.
+
+**Alternatives.** Tick the versions cited by the chat's answers: no new column,
+but it loses a ticked source that was not cited, and a refused question has none.
+
+**Limits.** Chats saved before this change have no list and open like a new chat.
+
+**How it is checked.** `tests/test_api.py`, and CHAT06 on the laptop.

@@ -98,7 +98,7 @@ def source_fragment(request: Request, selected: UUID | None = None):
     account = _account(request)
     if account is None:
         return _sign_in(request)
-    return _page(request, "sources.html", account, selected=selected,
+    return _page(request, "sources.html", account, selected=[selected] if selected else None,
                  documents=request.app.state.library.list_documents(account.user_id))
 
 
@@ -112,8 +112,9 @@ def chat_page(request: Request, chat_id: UUID | None = None, version: UUID | Non
     if version is not None:
         state.library.require_versions(account.user_id, [version])
     messages = state.history.read(account.user_id, chat_id) if chat_id else []
+    selected = [version] if version else state.history.sources(account.user_id, chat_id) if chat_id else None
     return _page(
-        request, "chat.html", account, active="chat", documents=documents, selected=version,
+        request, "chat.html", account, active="chat", documents=documents, selected=selected,
         chats=state.history.list_chats(account.user_id), chat_id=chat_id, messages=messages,
         max_question_chars=state.max_question_chars, upload_limit=state.library.config.ingestion.max_upload_mb,
     )
