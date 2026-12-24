@@ -4,9 +4,9 @@
      data-completed="{{ jobs|selectattr('status', 'equalto', 'succeeded')|map(attribute='id')|join(',') }}">
   {% set names = {"queued":"Queued","running":"Indexing","succeeded":"Ready","failed":"Failed"} %}
   {% for job in jobs[:6] %}
-  <div class="job">
+  <div class="job" data-job="{{ job.id }}" data-status="{{ job.status }}" data-name="{{ job.filename or 'PDF upload' }}">
     <div><strong>{{ job.filename or "PDF upload" }}</strong>
-      <p class="job-time">{{ job.created_at.strftime("%d %b, %H:%M") }} UTC</p>
+      <p class="job-time"><time datetime="{{ job.created_at.isoformat() }}">{{ job.created_at.strftime("%d %b, %H:%M") }} UTC</time></p>
     </div>
     <span class="pill status-{{ job.status }}">{% if job.status == "running" %}<span class="spinner" aria-hidden="true"></span>{% endif %}{{ names[job.status] }}</span>
     {% if job.error_code %}

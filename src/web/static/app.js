@@ -18,6 +18,22 @@ async function responseError(response, fallback) {
   }
 }
 
+function friendly(failure) {
+  if (failure instanceof TypeError) return "Could not reach the server. Check that it is running.";
+  if (/timed out/i.test(failure.message)) return "The answer took too long. Try again, or ask a shorter question.";
+  return failure.message;
+}
+
+const phone = window.matchMedia("(max-width: 760px)");
+const hasFiles = (event) => event.dataTransfer?.types.includes("Files");
+
+// A PDF dropped outside a drop zone must not replace the app.
+for (const type of ["dragover", "drop"]) {
+  document.addEventListener(type, (event) => {
+    if (hasFiles(event)) event.preventDefault();
+  });
+}
+
 function refresh(name) {
   window.htmx.trigger(document.body, name);
 }
@@ -52,7 +68,7 @@ account?.addEventListener("submit", async (event) => {
     if (!result.ok) throw new Error(await responseError(result, "Could not sign in."));
     location.assign("/library");
   } catch (failure) {
-    showError(error, failure.message);
+    showError(error, friendly(failure));
     button.disabled = false;
   }
 });
@@ -61,12 +77,13 @@ document.querySelector("[data-logout]")?.addEventListener("click", async () => {
   try {
     const result = await fetch("/auth/logout", { method: "POST", headers: csrfHeaders });
     if (result.ok || result.status === 401) {
+      sessionStorage.removeItem("draft");
       location.assign("/login");
       return;
     }
     throw new Error(await responseError(result, "Could not sign out."));
   } catch (failure) {
-    showError(document.querySelector("#session-error"), failure.message);
+    showError(document.querySelector("#session-error"), friendly(failure));
   }
 });
 
@@ -85,11 +102,8 @@ function uploadPdf(file, params, onProgress, onDone) {
 
 const upload = document.querySelector("#upload-form");
 const dropzone = document.querySelector("[data-dropzone]");
-const fileName = document.querySelector("[data-file-name]");
-const showFileName = () => {
-  if (fileName) fileName.textContent = upload.elements.pdf.files[0]?.name || "";
-};
-upload?.elements.pdf.addEventListener("change", showFileName);
+const showSubmit = () => upload.querySelector("button").scrollIntoView({ block: "nearest" });
+upload?.elements.pdf.addEventListener("change", showSubmit);
 dropzone?.addEventListener("dragover", (event) => {
   event.preventDefault();
   dropzone.classList.add("dragover");
@@ -98,9 +112,13 @@ dropzone?.addEventListener("dragleave", () => dropzone.classList.remove("dragove
 dropzone?.addEventListener("drop", (event) => {
   event.preventDefault();
   dropzone.classList.remove("dragover");
-  if (!event.dataTransfer.files.length) return;
-  upload.elements.pdf.files = event.dataTransfer.files;
-  showFileName();
+  const files = event.dataTransfer.files;
+  if (!files.length) return;
+  const one = new DataTransfer();
+  one.items.add(files[0]);
+  upload.elements.pdf.files = one.files;
+  showError(upload.querySelector("[data-error]"), files.length > 1 ? "One PDF at a time. Only the first is chosen." : "");
+  showSubmit();
 });
 upload?.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -132,7 +150,6 @@ upload?.addEventListener("submit", (event) => {
     status.textContent = "";
     if (request.status === 202) {
       upload.reset();
-      showFileName();
       status.textContent = "Upload received. Track indexing under Recent uploads.";
       refresh("uploadChanged");
     } else if (request.status === 401) {
@@ -143,9 +160,28 @@ upload?.addEventListener("submit", (event) => {
   });
 });
 
+function localTimes() {
+  for (const time of document.querySelectorAll("time[datetime]")) {
+    time.textContent = new Date(time.dateTime).toLocaleString(undefined,
+      { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  }
+}
+localTimes();
+
+const jobStates = () => new Map([...document.querySelectorAll("#uploads .job")].map((job) => [job.dataset.job, job.dataset.status]));
+let states = jobStates();
 let completed = document.querySelector("#uploads")?.dataset.completed;
 document.body.addEventListener("htmx:afterSwap", (event) => {
   if (event.detail.target.id !== "uploads") return;
+  localTimes();
+  // Say when an upload finishes. The newest job counts even if it was never seen queued.
+  document.querySelectorAll("#uploads .job").forEach((job, index) => {
+    const { status, name } = job.dataset;
+    const before = states.get(job.dataset.job);
+    if (before === status || (!before && index) || !["succeeded", "failed"].includes(status)) return;
+    document.querySelector("#upload-status").textContent = name + (status === "succeeded" ? " is ready." : " failed.");
+  });
+  states = jobStates();
   const current = document.querySelector("#uploads")?.dataset.completed;
   if (current !== completed) {
     completed = current;
@@ -169,7 +205,7 @@ document.body.addEventListener("click", async (event) => {
     }
     if (!result.ok) throw new Error(await responseError(result, "Could not retry the upload."));
   } catch (failure) {
-    showError(error, failure.message);
+    showError(error, friendly(failure));
   }
   refresh("uploadChanged");
 });
@@ -199,7 +235,7 @@ deleteDialog?.addEventListener("close", async () => {
     refresh("libraryChanged");
     refresh("uploadChanged");
   } catch (failure) {
-    showError(error, failure.message);
+    showError(error, friendly(failure));
   }
 });
 
@@ -222,8 +258,8 @@ function appendChips(parent, ids, links) {
     chip.href = href;
     chip.target = "_blank";
     chip.rel = "noopener";
-    chip.textContent = id;
-    chip.setAttribute("aria-label", "Open source " + id);
+    chip.textContent = id.slice(1);
+    chip.setAttribute("aria-label", "Open source " + id.slice(1));
     parent.append(chip);
   }
 }
@@ -321,25 +357,37 @@ function addMessage(container, role, text) {
     content.textContent = text;
     article.append(content);
   } else {
-    const label = document.createElement("p");
-    label.className = "msg-label";
-    label.textContent = "local-agent-pdf";
-    article.append(label, content);
+    article.setAttribute("aria-label", "Answer");
+    article.append(content);
   }
   container.append(article);
   return { article, content };
 }
 
-function typingIndicator() {
+function typingIndicator(stop) {
   const node = document.createElement("span");
   node.className = "typing";
   const note = document.createElement("span");
   note.textContent = "Checking sources…";
-  node.append(document.createElement("i"), document.createElement("i"), document.createElement("i"), note);
-  return node;
+  const elapsed = document.createElement("span");
+  elapsed.setAttribute("aria-hidden", "true");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "small";
+  button.textContent = "Stop";
+  button.addEventListener("click", stop);
+  const started = Date.now();
+  const tick = () => {
+    const seconds = Math.floor((Date.now() - started) / 1000);
+    elapsed.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
+      + (seconds < 10 ? "" : " · can take a few minutes");
+  };
+  tick();
+  node.append(document.createElement("i"), document.createElement("i"), document.createElement("i"), note, elapsed, button);
+  return { node, timer: setInterval(tick, 1000) };
 }
 
-function citationLinks(citations) {
+function citationLinks(citations, chatId) {
   const links = document.createElement("div");
   links.className = "citations";
   links.setAttribute("aria-label", "Source pages");
@@ -350,9 +398,10 @@ function citationLinks(citations) {
       if (!Number.isInteger(page) || page < 1) continue;
       const link = document.createElement("a");
       link.className = "chip";
-      link.href = "/citations/" + version + "/" + chunk + "/pages/" + page;
+      link.href = "/citations/" + version + "/" + chunk + "/pages/" + page + "?chat_id=" + encodeURIComponent(chatId);
       link.dataset.marker = citation.marker;
-      link.textContent = "[" + citation.marker + "] Page " + page;
+      const name = sourceBoxes().find((box) => box.value === citation.document_id)?.dataset.name;
+      link.textContent = citation.marker.replace(/\D/g, "") + " · " + (name ? name + ", " : "") + "Page " + page;
       link.target = "_blank";
       link.rel = "noopener";
       links.append(link);
@@ -406,7 +455,11 @@ messages?.addEventListener("click", async (event) => {
   if (copy) {
     const label = copy.querySelector(".copy-label");
     try {
-      await navigator.clipboard.writeText(copy.closest("article").querySelector(".message-text").dataset.raw);
+      const article = copy.closest("article");
+      const answer = article.querySelector(".message-text").dataset.raw
+        .replace(new RegExp(MARKER, "g"), (_, ids) => "[" + ids.replaceAll("C", "") + "]");
+      const sources = [...article.querySelectorAll(".citations a")].map((link) => link.textContent);
+      await navigator.clipboard.writeText(sources.length ? answer + "\n\nSources:\n" + sources.join("\n") : answer);
       label.textContent = "Copied";
     } catch {
       label.textContent = "Copy failed";
@@ -417,11 +470,20 @@ messages?.addEventListener("click", async (event) => {
   const button = event.target.closest(".feedback button");
   if (!button) return;
   const group = button.parentElement;
+  const row = group.parentElement;
+  row.querySelector(".error")?.remove();
   const response = await fetch("/feedback", {
     method: "POST", headers: jsonHeaders,
     body: JSON.stringify({ request_id: group.dataset.requestId, rating: button.dataset.rating }),
-  });
-  if (!response.ok) return;
+  }).catch(() => null);
+  if (!response?.ok) {
+    const note = document.createElement("span");
+    note.className = "error";
+    note.setAttribute("role", "alert");
+    note.textContent = "Rating not saved.";
+    row.append(note);
+    return;
+  }
   for (const other of group.children) other.setAttribute("aria-pressed", String(other === button));
 });
 
@@ -433,7 +495,8 @@ function rememberChat(form, chatId, title) {
   const item = document.createElement("li");
   const link = document.createElement("a");
   link.href = href;
-  link.textContent = title.slice(0, 100);
+  link.textContent = link.title = title.slice(0, 100);
+  document.querySelector(".convo-title").textContent = link.textContent;
   link.setAttribute("aria-current", "page");
   item.append(link);
   document.querySelector("#chat-list").prepend(item);
@@ -486,37 +549,61 @@ function setWaiting(value) {
   updateSend();
 }
 
-question?.addEventListener("submit", async (event) => {
-  event.preventDefault();
+function send(text) {
   if (waiting) return;
-  const error = question.querySelector("[data-error]");
-  const formData = new FormData(question);
-  const text = formData.get("question").trim();
-  const versions = formData.getAll("version_ids");
-  showError(error);
-  if (!text || versions.length < 1 || versions.length > 20) {
-    showError(error, "Enter a question and select between one and twenty source versions.");
+  const versions = sourceBoxes().filter((box) => box.checked).map((box) => box.value);
+  if (versions.length < 1 || versions.length > 20) {
+    showError(question.querySelector("[data-error]"),
+      versions.length ? "Select up to twenty sources." : "Select at least one source.");
     return;
   }
+  ask(text, versions);
+}
+
+function failedTurn(turn, message, text, versions) {
+  const note = document.createElement("p");
+  note.className = "error";
+  note.textContent = message;
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "small";
+  retry.textContent = "Try again";
+  retry.addEventListener("click", () => {
+    if (waiting) return;
+    turn.user.article.remove();
+    turn.reply.article.remove();
+    ask(text, versions);
+  });
+  turn.reply.content.replaceChildren(note, retry);
+}
+
+async function ask(text, versions) {
+  const error = question.querySelector("[data-error]");
+  showError(error);
+  const stopper = new AbortController();
   setWaiting(true);
-  let pending, userMessage, answered = false, scrollPending = false;
+  let turn, typing, answered = false;
   try {
     const result = await fetch("/ask", {
-      method: "POST", headers: jsonHeaders,
+      method: "POST", headers: jsonHeaders, signal: stopper.signal,
       body: JSON.stringify({ question: text, version_ids: versions, chat_id: question.dataset.chatId || null }),
     });
     if (result.status === 401) {
+      sessionStorage.setItem("draft", text);
+      setWaiting(false);
       location.assign("/login");
       return;
     }
     if (!result.ok) throw new Error(await responseError(result, "Could not send the question."));
     const empty = document.querySelector("#empty-chat");
     if (empty) empty.hidden = true;
-    userMessage = addMessage(messages, "user", text);
-    pending = addMessage(messages, "assistant", "");
-    pending.content.append(typingIndicator());
-    field.value = "";
-    autoGrow();
+    turn = { user: addMessage(messages, "user", text), reply: addMessage(messages, "assistant", "") };
+    typing = typingIndicator(() => stopper.abort());
+    turn.reply.content.append(typing.node);
+    if (field.value.trim() === text) {
+      field.value = "";
+      autoGrow();
+    }
     messages.scrollTop = messages.scrollHeight;
     let streamed;
     await readEvents(result.body, (type, data) => {
@@ -524,73 +611,74 @@ question?.addEventListener("submit", async (event) => {
       if (type === "token") {
         if (!streamed) {
           streamed = document.createTextNode("");
-          pending.content.replaceChildren(streamed);
+          turn.reply.content.replaceChildren(streamed);
         }
         streamed.appendData(data.text);
-        if (!scrollPending) {
-          scrollPending = true;
-          requestAnimationFrame(() => {
-            messages.scrollTop = messages.scrollHeight;
-            scrollPending = false;
-          });
-        }
         return;
       }
       if (type !== "answer") return;
+      const { article, content } = turn.reply;
       if (Object.hasOwn(conflictMessages, data.conflict_policy)) {
         const note = document.createElement("p");
         note.className = "conflict";
         note.setAttribute("role", "status");
         note.textContent = conflictMessages[data.conflict_policy];
-        pending.content.before(note);
+        content.before(note);
       }
-      if (data.citations.length) pending.article.append(citationLinks(data.citations));
-      renderAnswer(pending.content, data.answer, markerLinks(pending.article));
-      pending.article.append(answerActions(result.headers.get("X-Request-ID")));
+      if (data.citations.length) article.append(citationLinks(data.citations, data.chat_id));
+      renderAnswer(content, data.answer, markerLinks(article));
+      if (data.abstained) {
+        const hint = document.createElement("p");
+        hint.className = "help";
+        hint.textContent = messages.dataset.hint;
+        article.append(hint);
+      }
+      article.append(answerActions(result.headers.get("X-Request-ID")));
       rememberChat(question, data.chat_id, text);
-      messages.scrollTop = messages.scrollHeight;
+      turn.user.article.scrollIntoView({ block: "start" });
       answered = true;
     });
-    if (!answered) throw new Error("The answer stream ended early. Send the question again.");
+    if (!answered) throw new Error("The answer stopped early.");
   } catch (failure) {
-    pending?.article.remove();
-    userMessage?.article.remove();
-    if (userMessage) {
-      field.value = text;
-      autoGrow();
-    }
-    if (!messages.querySelector(".message")) {
-      const empty = document.querySelector("#empty-chat");
-      if (empty) empty.hidden = false;
-    }
-    showError(error, failure.message);
+    const message = stopper.signal.aborted ? "Stopped." : friendly(failure);
+    if (turn) failedTurn(turn, message, text, versions);
+    else showError(error, message);
   } finally {
+    clearInterval(typing?.timer);
     setWaiting(false);
   }
+}
+
+question?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = field.value.trim();
+  if (text) send(text);
 });
 
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-const sendHint = document.querySelector("#send-hint");
-if (sendHint && isMac) sendHint.textContent = "⌘ + Enter to send";
+window.addEventListener("beforeunload", (event) => {
+  if (waiting) event.preventDefault();
+});
+
 field?.addEventListener("input", () => {
   autoGrow();
   updateSend();
 });
 field?.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.isComposing) {
-    event.preventDefault();
-    question.requestSubmit();
-  }
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+  // A touch keyboard has no Shift+Enter, so there Enter stays a new line.
+  if (!event.ctrlKey && !event.metaKey && window.matchMedia("(pointer: coarse)").matches) return;
+  event.preventDefault();
+  question.requestSubmit();
 });
-if (field) updateSend();
+if (field) {
+  field.value ||= sessionStorage.getItem("draft") || "";
+  sessionStorage.removeItem("draft");
+  autoGrow();
+  updateSend();
+}
 
 for (const starter of document.querySelectorAll("[data-starter]")) {
-  starter.addEventListener("click", () => {
-    field.value = starter.dataset.starter;
-    autoGrow();
-    updateSend();
-    question.requestSubmit();
-  });
+  starter.addEventListener("click", () => send(starter.dataset.starter));
 }
 
 // Sources: chips row and popover
@@ -605,15 +693,21 @@ function syncChips() {
   for (const box of sourceBoxes().filter((item) => item.checked)) {
     const item = document.createElement("li");
     const name = document.createElement("span");
-    name.textContent = box.dataset.name + " · " + box.dataset.detail;
+    name.textContent = name.title = box.dataset.name;
+    const detail = document.createElement("small");
+    detail.textContent = box.dataset.detail;
     const remove = document.createElement("button");
     remove.type = "button";
     remove.dataset.uncheck = box.value;
     remove.textContent = "×";
     remove.setAttribute("aria-label", "Remove source " + box.dataset.name + " " + box.dataset.detail);
-    item.append(name, remove);
+    item.append(name, detail, remove);
     chipList.append(item);
   }
+  const starters = document.querySelector(".starters");
+  if (!starters) return;
+  starters.hidden = !sourceBoxes().length;
+  document.querySelector("#first-upload").hidden = !starters.hidden;
 }
 
 function setPopover(open) {
@@ -628,6 +722,7 @@ document.addEventListener("click", (event) => {
   if (remove) {
     sourceBoxes().find((box) => box.value === remove.dataset.uncheck).checked = false;
     syncChips();
+    popoverToggle.focus();
   }
 });
 document.querySelector("#sources-list")?.addEventListener("change", syncChips);
@@ -737,7 +832,9 @@ function startChatUpload(file) {
 }
 
 const chatFile = document.querySelector("#chat-pdf");
-document.querySelector("#attach")?.addEventListener("click", () => chatFile.click());
+for (const button of document.querySelectorAll("#attach, #first-upload")) {
+  button.addEventListener("click", () => chatFile.click());
+}
 chatFile?.addEventListener("change", () => {
   if (chatFile.files[0]) startChatUpload(chatFile.files[0]);
   chatFile.value = "";
@@ -746,7 +843,6 @@ chatFile?.addEventListener("change", () => {
 const conversation = document.querySelector("#conversation");
 const dropOverlay = document.querySelector("#drop-overlay");
 let dragDepth = 0;
-const hasFiles = (event) => event.dataTransfer?.types.includes("Files");
 conversation?.addEventListener("dragenter", (event) => {
   if (!hasFiles(event)) return;
   dragDepth++;
@@ -784,6 +880,7 @@ function syncScrim() {
 async function openPanel(href, opener) {
   if (opener) panelOpener = opener;
   panel.hidden = false;
+  panel.setAttribute("aria-modal", String(phone.matches));
   syncScrim();
   panelBody.setAttribute("aria-busy", "true");
   panelBody.textContent = "Loading…";
@@ -800,7 +897,7 @@ async function openPanel(href, opener) {
   } catch (failure) {
     const note = document.createElement("p");
     note.className = "error";
-    note.textContent = failure.message;
+    note.textContent = friendly(failure);
     panelBody.replaceChildren(note);
   } finally {
     panelBody.removeAttribute("aria-busy");
@@ -817,14 +914,23 @@ function closePanel() {
 function setDrawer(open) {
   sidebar.classList.toggle("open", open);
   menuToggle.setAttribute("aria-expanded", String(open));
+  conversation.inert = open;
   syncScrim();
+  if (open) document.querySelector("#new-chat").focus();
 }
+
+phone.addEventListener("change", () => {
+  if (sidebar && !phone.matches) setDrawer(false);
+});
 
 panelClose?.addEventListener("click", closePanel);
 menuToggle?.addEventListener("click", () => setDrawer(!sidebar.classList.contains("open")));
 scrim?.addEventListener("click", () => {
   if (!panel.hidden) closePanel();
-  setDrawer(false);
+  if (sidebar.classList.contains("open")) {
+    setDrawer(false);
+    menuToggle.focus();
+  }
 });
 panelBody?.addEventListener("click", (event) => {
   const tab = event.target.closest(".page-tabs a");
@@ -851,7 +957,7 @@ document.addEventListener("keydown", (event) => {
     }
     return;
   }
-  if (event.key === "Tab" && panel && !panel.hidden) {
+  if (event.key === "Tab" && panel && !panel.hidden && phone.matches) {
     const items = [...panel.querySelectorAll('a[href], button:not([disabled]), [tabindex="0"]')];
     const first = items[0], last = items.at(-1);
     if (!items.length) return;

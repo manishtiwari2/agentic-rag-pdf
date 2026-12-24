@@ -5021,3 +5021,26 @@ the final answer and verification are not counted.
 **How it is checked.** `tests/test_agentic.py`: no limit and a long limit run
 all rounds, a tiny limit answers after round 1, and bad values are rejected.
 Fingerprints with the limit off are the same as before.
+
+## DD-131. The web UI shows the source and the waiting state plainly
+
+**What.** A cited source shows the page image first. The passage is folded under
+it, without pipe table marks. On a wide screen the source panel sits beside the
+answer. A question in progress shows the time passed and a Stop button. A failed
+question stays in the chat with a Try again button. Enter sends, Shift+Enter adds
+a line. On a touch screen Enter adds a line.
+
+**Why.** A UI review at 1440px and 375px found that the page image was off screen,
+the passage showed `| --- |`, the panel covered the answer, and a wait of minutes
+showed only three dots.
+
+**Alternatives.** Draw passage tables as HTML: more code, and the page image
+already shows the real table. Change the stored chunk text: the model reads it,
+so only the display is cleaned.
+
+**Limits.** Stop ends the request from the browser. A model call that has already
+started is not cut. The "sources disagree" warning is still lost on reload.
+
+**How it is checked.** `tests/test_web_passage.py` for the passage cleaning,
+`tests/test_api.py` and `tests/test_web_css.py` for the pages, and a manual check
+at 1440px and 375px.
