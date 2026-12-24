@@ -647,6 +647,8 @@ const jobErrors = {
   invalid_pdf: "The PDF could not be accepted.",
   scanned_pdf: "This PDF is a scan. Upload a PDF with selectable text.",
   not_english: "This PDF is not in English. Only English PDFs are supported.",
+  encrypted_pdf: "This PDF is encrypted or has security restrictions. Upload a copy without protection.",
+  no_text_pdf: "This PDF has no text to read. It may be blank or only drawings. Upload a PDF with selectable text.",
   job_timeout: "Indexing took too long.",
   worker_failed: "Indexing stopped unexpectedly.",
   job_memory_limit: "Indexing exceeded its memory limit.",

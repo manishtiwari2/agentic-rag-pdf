@@ -2,6 +2,8 @@
 
 from ..errors import (
     DeadlineExceeded,
+    EmptyDocumentError,
+    EncryptedPDFError,
     GenerationError,
     IngestionError,
     LibraryItemNotFound,
@@ -32,6 +34,10 @@ def public_error(exc: Exception) -> ApiError:
         return ApiError(422, "scanned_pdf", "This PDF is a scan. Upload a PDF with selectable text.")
     if isinstance(exc, NotEnglishError):
         return ApiError(422, "not_english", "This PDF is not in English. Only English PDFs are supported.")
+    if isinstance(exc, EncryptedPDFError):
+        return ApiError(422, "encrypted_pdf", "This PDF is encrypted or has security restrictions. Upload a copy without protection.")
+    if isinstance(exc, EmptyDocumentError):
+        return ApiError(422, "no_text_pdf", "This PDF has no text to read. It may be blank or only drawings. Upload a PDF with selectable text.")
     if isinstance(exc, IngestionError):
         return ApiError(422, "invalid_pdf", "The PDF could not be accepted.")
     return ApiError(500, "internal_error", "The request could not be completed.")
