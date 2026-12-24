@@ -152,7 +152,8 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
     @app.middleware("http")
     async def request_context(request: Request, call_next):
         request.state.started = perf_counter()
-        with request_scope("HTTP request"):
+        # A connection can keep an earlier request's ID after a large body (bug 44).
+        with request_scope("HTTP request", new=True):
             try:
                 origin = request.headers.get("origin")
                 if origin and request.method not in {"GET", "HEAD", "OPTIONS"}:

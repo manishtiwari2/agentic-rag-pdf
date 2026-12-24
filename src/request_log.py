@@ -33,8 +33,8 @@ def configure_logging() -> None:
 
 
 @contextmanager
-def request_scope(operation: str):
-    if request_id.get():
+def request_scope(operation: str, *, new: bool = False):
+    if request_id.get() and not new:
         yield
         return
     token = request_id.set(uuid4().hex)

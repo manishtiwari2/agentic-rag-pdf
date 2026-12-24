@@ -4920,3 +4920,18 @@ but it loses a ticked source that was not cited, and a refused question has none
 **Limits.** Chats saved before this change have no list and open like a new chat.
 
 **How it is checked.** `tests/test_api.py`, and CHAT06 on the laptop.
+
+## DD-125. Every HTTP request gets a new request ID
+
+**What.** The HTTP middleware calls `request_scope` with `new=True`. It never
+reuses an ID that is already set. Nested CLI and pipeline scopes still share one.
+
+**Why.** Bug 44. After a body over 64 KiB, the server restarts reading inside
+that request's context. Later requests on the connection started with its ID,
+and saving a second answer broke the unique index on messages.
+
+**Alternatives.** Start uvicorn with `--reset-contextvars`: Docker, the Colab
+notebook and every other way to start the API would each need it.
+
+**How it is checked.** `tests/test_safety.py`, and on the laptop: upload a PDF
+over 64 KiB, then ask three questions.

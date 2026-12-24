@@ -106,6 +106,19 @@ def test_json_logs_share_request_id_and_exclude_inputs():
     assert all(ids) and "private document text" not in str(records)
 
 
+def test_new_request_scope_replaces_a_leftover_id():
+    token = request_id.set("leftover")
+    try:
+        with request_scope("HTTP request", new=True):
+            fresh = request_id.get()
+            with request_scope("parse PDF"):
+                assert request_id.get() == fresh != "leftover"
+        with request_scope("parse PDF"):
+            assert request_id.get() == "leftover"
+    finally:
+        request_id.reset(token)
+
+
 @pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf")])
 def test_invalid_timeout_is_rejected(value):
     with pytest.raises(ConfigurationError):
