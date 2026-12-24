@@ -21,7 +21,15 @@ def limit_memory() -> None:
 
 
 def _process_job(service, owner, job_id) -> int:
-    from ..errors import IngestionError, LibraryItemNotFound, NotEnglishError, ScannedPDFError, StorageError
+    from ..errors import (
+        EmptyDocumentError,
+        EncryptedPDFError,
+        IngestionError,
+        LibraryItemNotFound,
+        NotEnglishError,
+        ScannedPDFError,
+        StorageError,
+    )
     from ..request_log import request_scope
 
     try:
@@ -32,6 +40,10 @@ def _process_job(service, owner, job_id) -> int:
                 service.fail(owner, job_id, "scanned_pdf")
             except NotEnglishError:
                 service.fail(owner, job_id, "not_english")
+            except EncryptedPDFError:
+                service.fail(owner, job_id, "encrypted_pdf")
+            except EmptyDocumentError:
+                service.fail(owner, job_id, "no_text_pdf")
             except IngestionError:
                 service.fail(owner, job_id, "invalid_pdf")
             except LibraryItemNotFound:
