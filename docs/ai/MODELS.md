@@ -8,6 +8,8 @@ Add a row per merged PR. If no AI was used, write "none". A human
 
 | Date | PR / task | Subsystem | AI tool and model | Human reviewer |
 |---|---|---|---|---|
+| 2026-12-24 | #132 | Loop time limit in `src/config.py` and `src/pipeline.py`, tests, DD-130 (Anuradha's PR) | not stated | Manish |
+| 2026-12-24 | #148 | CI fixes in `tests/test_hybrid.py`, `src/generation/citations.py`, `notebooks/build_notebooks.py`, bug 46 | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-24 | #146 | Bug 26 retest notes and bug 45 in `docs/ai/` | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-24 | #144 | Cited page in `src/generation/citations.py`, `src/chunking/structure.py` and `src/agents/conflicts.py`, tests, DD-129, tag `v1.9-demo` | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-24 | #142 | Sideways pages in `src/ingestion/pdfplumber_parser.py` and `highlight.py`, test, DD-128, tag `v1.8-demo` | Claude Code, Sonnet 5.6 | Manish |
