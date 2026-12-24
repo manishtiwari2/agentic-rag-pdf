@@ -39,6 +39,7 @@ Source of truth: `pyproject.toml` (extras and groups) and `uv.lock`. Refreshed 2
 | htmx 2.0.11 | `src/web/static/htmx-2.0.11.min.js` | 0BSD | UI interactions without a Node build |
 | uv | `Dockerfile` (pinned by digest) | MIT / Apache-2.0 | Lockfile and installs |
 | cloudflared | `notebooks/colab_demo.ipynb` only (downloaded in Colab) | Apache-2.0 | Free https link to the Colab demo. Not used by the app. DD-111. Approved 2026-12-17 |
+| zstd (system package) | Colab and Kaggle notebooks only (apt) | BSD-3-Clause | The Ollama installer unpacks with it. Not used by the app. DD-132. Approved 2026-12-24 |
 
 ## Services (Docker images, pinned by tag and digest)
 | Image | Used in |
