@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-24 | #152 | 0851f0f | Colab setup installs `zstd` and warms the model (DD-132, bugs 49 and 50). Merged before the test jobs finished. Tag `v1.11-demo` | Manish |
 | 2026-12-24 | #150 | 3d85a14 | 28 web UI fixes (DD-131) and new bug 47. Merged before CI finished. Tag `v1.10-demo` | Manish |
 | 2026-12-24 | #132 | adc7f3f | Issue #53: `agents.max_loop_seconds`, an optional time limit for the agent loop, off by default (DD-130). Not in tag `v1.9-demo` | Manish |
 | 2026-12-24 | #148 | 032affc | Bug 46: CI on `main` was red. Fixed the baseline tests, 2 mypy errors and `COLAB_REF`. No tag | Manish |
