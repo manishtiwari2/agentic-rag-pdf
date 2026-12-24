@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-24 | #130 | c363807 | Bug 41: Compose loads the model at start and never unloads it (DD-123). Not in tag `v1.4-demo`; the Colab demo already did this | Manish |
 | 2026-12-24 | #128 | e434bc1 | The Colab demo clones tag `v1.4-demo` (on this commit), with the fixes for bug 43 and PR #124. Kaggle stays on `v1.2-answer-style` | Manish |
 | 2026-12-24 | #126 | a937f44 | Bug 43: the app asks once more when the model refuses a code it was shown (DD-122). PG005 now passes. Not in tag `v1.3-demo` | Manish |
 | 2026-12-23 | #124 | 9266ac4 | Formula errors stay inside the parser's error handling; fixes the CI failure after #120. Not in tag `v1.3-demo` | Manish |
