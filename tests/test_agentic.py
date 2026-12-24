@@ -410,6 +410,14 @@ class TestConfiguration:
         ):
             invalid.validate()
 
+    def test_the_loop_time_limit_changes_the_run_but_not_the_index(self):
+        off = agentic_config(RAGConfig.offline())
+        limited = agentic_config(RAGConfig.offline(), max_loop_seconds=30.0)
+        assert "max_loop_seconds" not in off.describe()
+        assert limited.describe()["max_loop_seconds"] == 30.0
+        assert limited.fingerprint() != off.fingerprint()
+        assert limited.fingerprint(for_index=True) == off.fingerprint(for_index=True)
+
     def test_llm_agents_are_refused_on_the_scripted_backend(self):
         config = dataclasses.replace(
             agentic_config(RAGConfig.offline()), agents=RAGConfig().agents
@@ -421,6 +429,9 @@ class TestConfiguration:
         "field, value",
         [
             ("max_retrieval_iterations", 0),
+            ("max_loop_seconds", 0),
+            ("max_loop_seconds", -1),
+            ("max_loop_seconds", float("nan")),
             ("max_sub_queries", 0),
             ("max_regenerations", -1),
             ("sufficiency_threshold", 1.5),
@@ -600,6 +611,32 @@ class TestEveryLoopStopsAtItsCap:
         assert trace["stop_reason"] == "max_iterations"
         assert result.answer == ABSTENTION_SENTENCE
         assert (STAGE_REFINEMENT in result.metadata["stages"]) == (cap > 1)
+
+    @pytest.mark.parametrize(
+        "limit, rounds, stop_reason",
+        [
+            (None, 3, "max_iterations"),
+            (3600.0, 3, "max_iterations"),
+            (1e-9, 1, "time_budget"),
+        ],
+    )
+    def test_the_loop_answers_when_its_time_runs_out(
+        self, offline_config, structured_pdf_path, limit, rounds, stop_reason
+    ):
+        pipeline = indexed(
+            agentic_config(
+                offline_config, max_retrieval_iterations=3, max_loop_seconds=limit
+            ),
+            structured_pdf_path,
+            evidence_controller=AlwaysAgain(),
+            refiner=FreshQueries(),
+        )
+        result = pipeline.ask("What recall did the hybrid system achieve?")
+        assert result.metadata["retrieval_iterations"] == rounds
+        assert result.metadata["agent_trace"]["stop_reason"] == stop_reason
+        timed_out = stop_reason == "time_budget"
+        assert (result.answer != ABSTENTION_SENTENCE) == timed_out
+        assert bool(result.citations) == timed_out
 
     def test_sub_queries_stop_at_the_cap(self, offline_config, structured_pdf_path):
         class Many:

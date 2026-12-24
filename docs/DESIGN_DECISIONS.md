@@ -4999,3 +4999,25 @@ changes retrieval. Always the best-matching page: it can name a wrong page.
 
 **How it is checked.** `tests/test_generation.py::TestCitedPage`, and Q03 in the
 app. PDFs uploaded before this keep the range until deleted and uploaded again.
+
+## DD-130. Stop the agent loop on time and answer with what it has
+
+**What.** `agents.max_loop_seconds` limits the time of the retrieval loop. When
+it has passed, the loop starts no new round, answers from the evidence found so
+far, and records `stop_reason` as `time_budget`. The default is `None` (off).
+
+**Why.** Issue #53. The loop limited rounds but not time, and the slowest answer
+took 140.8 s. The question timeout (DD-076) ends with an error, so evidence
+already found was lost. An answer still passes the verifier when it is on, so
+stopping early does not skip that check.
+
+**Alternatives.** Refuse when time runs out: loses usable evidence. On by
+default: could change results and has no measured value yet.
+
+**Limits.** The time is checked only before a new round. A slow round or model
+call is not cut; the call and question timeouts still cover those. Planning,
+the final answer and verification are not counted.
+
+**How it is checked.** `tests/test_agentic.py`: no limit and a long limit run
+all rounds, a tiny limit answers after round 1, and bad values are rejected.
+Fingerprints with the limit off are the same as before.

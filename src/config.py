@@ -441,6 +441,9 @@ class AgentConfig:
     #: retrieval rounds, the first included. 1 means no refinement. Open
     #: question 3 in EXPERIMENT_PLAN.md section 5: chosen for latency.
     max_retrieval_iterations: int = 2
+    #: Seconds after which the loop starts no new round and answers from the
+    #: evidence it has (DD-130). None means no limit.
+    max_loop_seconds: float | None = None
     #: When a second round ran, also generate from the first round's context,
     #: so the record says whether iteration 2 changed the answer (DD-053). A
     #: diagnostic: never returned, and not counted as a system model call.
@@ -641,6 +644,8 @@ class RAGConfig:
         if for_index or not self.model_call_cap_matters:
             # DD-108: the cap changes nothing for a run whose agents use rules.
             record["agents"].pop("max_model_calls")
+        if for_index or self.agents.max_loop_seconds is None:
+            record["agents"].pop("max_loop_seconds")
         if for_index or not self.agents.prefer_rules:
             record["agents"].pop("prefer_rules")
         if for_index or not self.uses_table_calculator:
@@ -700,6 +705,11 @@ class RAGConfig:
             **(
                 {"max_model_calls": self.agents.max_model_calls}
                 if self.model_call_cap_matters
+                else {}
+            ),
+            **(
+                {"max_loop_seconds": self.agents.max_loop_seconds}
+                if self.agents.max_loop_seconds is not None
                 else {}
             ),
             "estimated_vram_gb": self.estimate_vram_gb(),
@@ -861,6 +871,12 @@ class RAGConfig:
             raise ConfigurationError(
                 "agents.max_retrieval_iterations counts retrieval rounds, the "
                 "first included, so it must be at least 1 (1 = no refinement)."
+            )
+        if a.max_loop_seconds is not None and not (
+            math.isfinite(a.max_loop_seconds) and a.max_loop_seconds > 0
+        ):
+            raise ConfigurationError(
+                "agents.max_loop_seconds must be finite and positive, or None."
             )
         if a.max_sub_queries < 1:
             raise ConfigurationError(
