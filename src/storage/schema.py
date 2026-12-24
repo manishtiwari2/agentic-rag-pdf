@@ -128,6 +128,8 @@ chats = Table(
     Column("id", Uuid, primary_key=True),
     Column("title", Text, nullable=False),
     timestamp(),
+    # Sources ticked for the chat's last question.
+    Column("version_ids", ARRAY(Uuid)),
 )
 messages = Table(
     "messages", metadata, owner(),

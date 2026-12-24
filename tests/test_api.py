@@ -5,6 +5,7 @@
 import asyncio
 import base64
 import json
+import re
 import socket
 from dataclasses import replace
 from types import SimpleNamespace
@@ -794,6 +795,41 @@ def test_chat_fragments_serve_the_owner_only_and_old_answers_are_marked_for_rend
         assert browser.get(f"/fragments/citations/{version.id}/foreign/pages/1").status_code == 404
         chat = browser.get(f"/chat?chat_id={answer['chat_id']}")
         assert "data-render" in chat.text and "data-marker=" in chat.text
+
+
+def ticked_sources(page):
+    return set(re.findall(r'value="([^"]+)" form="question-form"[^>]*checked', page.text))
+
+
+def ingest_as_new_document(browser, owner, name):
+    # Identical bytes would return the version already stored, so a PDF comment tells them apart.
+    return str(browser.app.state.library.ingest(owner, PDF + f"\n%{name}".encode(), name).id)
+
+
+def test_reopened_chat_ticks_only_the_sources_of_its_last_question(settings, engine):
+    settings = replace(settings, daily_questions=2)
+    with client(settings, engine) as browser, client(settings, engine) as other:
+        csrf = sign_in(browser)
+        sign_in(other)
+        owner = UUID(browser.get("/auth/me").json()["user_id"])
+        first, second = (ingest_as_new_document(browser, owner, name) for name in ("report.pdf", "other.pdf"))
+        assert first != second
+        assert ticked_sources(browser.get("/chat")) == {first, second}
+        chat_id = None
+        for version in (first, second):
+            question = {"question": QUESTION, "version_ids": [version], "chat_id": chat_id}
+            chat_id = question_events(browser.post("/ask", headers=csrf, json=question))[-1][1]["chat_id"]
+            assert ticked_sources(browser.get(f"/chat?chat_id={chat_id}")) == {version}
+        assert other.get(f"/chat?chat_id={chat_id}").status_code == 404
+
+
+def test_new_chat_ticks_only_the_twenty_newest_documents(settings, engine):
+    with client(settings, engine) as browser:
+        sign_in(browser)
+        owner = UUID(browser.get("/auth/me").json()["user_id"])
+        versions = [ingest_as_new_document(browser, owner, f"report-{number}.pdf") for number in range(21)]
+        assert len(set(versions)) == 21
+        assert ticked_sources(browser.get("/chat")) == set(versions[1:])
 
 
 def test_thumbs_rating_is_tied_to_the_request_and_its_owner(settings, engine):
