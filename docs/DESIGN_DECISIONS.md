@@ -4983,7 +4983,24 @@ options: each word still ends up on its own line. PyMuPDF: AGPL (DD-033).
 **How it is checked.** `tests/test_rotated.py`, and LAY12 and CIT04 in the app.
 PDFs with sideways pages uploaded before this must be deleted and uploaded again.
 
-## DD-129. Stop the agent loop on time and answer with what it has
+## DD-129. A citation names the page that holds the fact
+
+**What.** A chunk that covers several pages records where each page's text starts
+(`page_starts` in the chunk details). For each answer sentence with a marker,
+plus any unmarked sentences before it,
+code keeps the pages that hold its numbers and words. When that is not clear,
+the citation keeps the whole page range. The model still sees no page number.
+
+**Why.** Bug 29. A fact on page 1 was cited as "pages 1-2", because the citation
+copied the page list of the whole chunk.
+
+**Alternatives.** One chunk per page: it breaks paragraphs at page breaks and
+changes retrieval. Always the best-matching page: it can name a wrong page.
+
+**How it is checked.** `tests/test_generation.py::TestCitedPage`, and Q03 in the
+app. PDFs uploaded before this keep the range until deleted and uploaded again.
+
+## DD-130. Stop the agent loop on time and answer with what it has
 
 **What.** `agents.max_loop_seconds` limits the time of the retrieval loop. When
 it has passed, the loop starts no new round, answers from the evidence found so
