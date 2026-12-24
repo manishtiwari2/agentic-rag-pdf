@@ -10,13 +10,18 @@ Mapping it to the nearest valid marker, or to the top hit, would manufacture a
 citation that points at a page the model never saw a claim from -- which is
 exactly the failure the citation system exists to prevent. Dropped markers are
 counted and reported so the rate is visible rather than silently absorbed.
+
+A chunk can run over two pages. The citation then names only the page that holds
+what the answer says, and keeps the whole range when that is not clear (DD-129).
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
+from ..agents.text import content_terms
+from ..chunking.base import Chunk
 from .evidence import EvidenceItem
 
 #: A bracketed group short enough to be a marker list.
@@ -32,6 +37,9 @@ _FABRICATED_PAGE = re.compile(r"\b(?:on|see|in|at|from)?\s*pages?\s*\d+", re.IGN
 
 _SPACE_BEFORE_PUNCT = re.compile(r"\s+([,.;:!?])")
 _MULTISPACE = re.compile(r"[ \t]{2,}")
+#: A marker written after the full stop stays with the sentence before it.
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?!\[)|\n+")
+_RESOLVED_MARKER = re.compile(r"\[C\d")
 
 
 @dataclass(frozen=True)
@@ -153,6 +161,11 @@ def resolve_citations(
 
     cleaned = _BRACKET.sub(rewrite, raw_answer)
     cleaned = _tidy(cleaned)
+    claims = _claims(cleaned)
+    citations = [
+        replace(c, pages=_answer_pages(by_number[c.evidence_number], claims))
+        for c in citations
+    ]
 
     return CitationResolution(
         answer=cleaned,
@@ -161,6 +174,56 @@ def resolve_citations(
         dropped_markers=tuple(dropped),
         fabricated_page_mentions=tuple(_FABRICATED_PAGE.findall(raw_answer)),
     )
+
+
+def pages_holding(chunk: Chunk, claim: str) -> tuple[int, ...]:
+    """The pages of ``chunk`` that hold ``claim``; all of them when unsure.
+
+    A page must hold every number of the claim that the chunk has. If only one
+    page does, more than half of the claim's words must be there too. Otherwise
+    every word must be there. A wrong page is worse than a range.
+    """
+    starts = chunk.metadata.get("page_starts")
+    if not starts:
+        return chunk.pages
+    ends = [offset for offset, _ in starts[1:]] + [len(chunk.text)]
+    parts: dict[int, set[str]] = {}
+    for (start, page), end in zip(starts, ends):
+        parts.setdefault(page, set()).update(content_terms(chunk.text[start:end]))
+    known = set(content_terms(claim)) & set().union(*parts.values())
+    numbers = {term for term in known if term[0].isdigit()}
+    words = known - numbers
+    pages = [page for page, terms in parts.items() if numbers <= terms]
+    needed = len(words) // 2 + 1 if numbers and len(pages) == 1 else len(words)
+    held = tuple(page for page in pages if len(words & parts[page]) >= min(needed, len(words)))
+    return held or chunk.pages
+
+
+def _claims(answer: str) -> list[str]:
+    """The answer cut after each sentence that has a marker.
+
+    A sentence without one belongs to the next marker, so its page is not lost.
+    """
+    claims: list[str] = []
+    waiting: list[str] = []
+    for sentence in _SENTENCE_END.split(answer):
+        waiting.append(sentence)
+        if _RESOLVED_MARKER.search(sentence):
+            claims.append(" ".join(waiting))
+            waiting = []
+    return claims
+
+
+def _answer_pages(item: EvidenceItem, claims: list[str]) -> tuple[int, ...]:
+    """The pages for every claim of the answer that cites ``item``."""
+    cited = re.compile(rf"\bC{item.number}\b")
+    pages = {
+        page
+        for claim in claims
+        if any(cited.search(group) for group in _BRACKET.findall(claim))
+        for page in pages_holding(item.chunk, claim)
+    }
+    return tuple(sorted(pages)) or item.pages
 
 
 def _tidy(text: str) -> str:

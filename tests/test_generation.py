@@ -17,7 +17,8 @@ import re
 import pytest
 
 from src.chunking.base import Chunk
-from src.config import GenerationConfig
+from src.chunking.structure import StructureAwareChunker
+from src.config import ChunkingConfig, GenerationConfig
 from src.generation.abstention import (
     ABSTENTION_PATTERNS_VERSION,
     detect_abstention,
@@ -35,6 +36,7 @@ from src.generation.prompts import (
     build_user_prompt,
     parse_user_prompt,
 )
+from src.ingestion.document import Block, Document, Page
 from src.retrieval.retriever import RetrievedChunk
 
 PAGES = [(4,), (9,), (11, 12)]
@@ -516,3 +518,42 @@ class TestGroundedGenerator:
         assert result.dropped_markers == (42,)
         assert result.citations == ()
         assert result.metadata["uncited"] is True
+
+
+# ---------------------------------------------------------------------------
+# One page out of a chunk that covers two (DD-129)
+# ---------------------------------------------------------------------------
+
+
+def _two_page_evidence(first: str, second: str):
+    pages = [
+        Page(number, text, blocks=(Block(text, font_size=11.0),))
+        for number, text in enumerate((first, second), start=1)
+    ]
+    document = Document("doc", "two-pages.pdf", tuple(pages))
+    [chunk] = StructureAwareChunker(ChunkingConfig()).chunk(document)
+    assert chunk.pages == (1, 2)
+    return build_evidence([RetrievedChunk(chunk=chunk, score=1.0, rank=1)], GenerationConfig())
+
+
+class TestCitedPage:
+    FIRST = "The approved budget is 125,000 USD. The work lasts 18 months."
+    SECOND = "The field team installed 36 sensors. The warranty covers the sensors."
+
+    @pytest.mark.parametrize(
+        ("answer", "label"),
+        [
+            ("The approved budget is 125,000 USD [C1].", "page 1"),
+            ("The field team installed 36 sensors. [C1]", "page 2"),
+            ("The budget is 125,000 USD [C1]. The team installed 36 sensors [C1].", "pages 1-2"),
+            ("The team installed 36 sensors. The budget is 125,000 USD [C1].", "pages 1-2"),
+        ],
+    )
+    def test_only_the_page_with_the_fact_is_cited(self, answer, label):
+        evidence = _two_page_evidence(self.FIRST, self.SECOND)
+        assert resolve_citations(answer, evidence).citations[0].label == label
+
+    def test_a_fact_split_over_two_pages_keeps_both(self):
+        evidence = _two_page_evidence("The approved budget of the project is", "125,000 USD for the year.")
+        result = resolve_citations("The approved budget of the project is 125,000 USD [C1].", evidence)
+        assert result.citations[0].label == "pages 1-2"

@@ -34,7 +34,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from ..config import RULE_CONFLICT_DETECTOR, ConflictConfig
-from ..generation.citations import Citation
+from ..generation.citations import Citation, pages_holding
 from ..generation.evidence import EvidenceItem, build_evidence
 from ..generation.generator import GeneratedAnswer
 from ..generation.prompts import (
@@ -464,7 +464,7 @@ def _evidence_number(evidence: list[EvidenceItem], retrieved: RetrievedChunk) ->
     return number
 
 
-def _citation(evidence: list[EvidenceItem], number: int) -> Citation:
+def _citation(evidence: list[EvidenceItem], number: int, claim: str) -> Citation:
     item = next(e for e in evidence if e.number == number)
     chunk = item.chunk
     return Citation(
@@ -472,9 +472,21 @@ def _citation(evidence: list[EvidenceItem], number: int) -> Citation:
         evidence_number=number,
         chunk_id=chunk.chunk_id,
         document_id=chunk.document_id,
-        pages=tuple(chunk.pages),
+        pages=pages_holding(chunk, claim),
         section=chunk.section,
     )
+
+
+def _one_per_marker(citations: Sequence[Citation]) -> tuple[Citation, ...]:
+    """The answer and a note can use one marker for facts on different pages."""
+    merged: dict[str, Citation] = {}
+    for citation in citations:
+        seen = merged.get(citation.marker)
+        if seen:
+            pages = tuple(sorted({*seen.pages, *citation.pages}))
+            citation = replace(citation, pages=pages)
+        merged[citation.marker] = citation
+    return tuple(merged.values())
 
 
 def _markers(numbers: Sequence[int]) -> str:
@@ -521,7 +533,7 @@ def apply_policy(
                 continue
             for side in conflict.sides:
                 number = _evidence_number(evidence, by_id[side.chunk_id])
-                citations.append(_citation(evidence, number))
+                citations.append(_citation(evidence, number, side.sentence))
                 parts.append(
                     f'{side.source_name} ({_date_text(side.version)}) says "{side.sentence}" '
                     f"{_markers([number])}"
@@ -554,7 +566,10 @@ def apply_policy(
     for newer, older in ordered:
         n_new = _evidence_number(evidence, by_id[newer.chunk_id])
         n_old = _evidence_number(evidence, by_id[older.chunk_id])
-        citations += [_citation(evidence, n_new), _citation(evidence, n_old)]
+        citations += [
+            _citation(evidence, n_new, newer.sentence),
+            _citation(evidence, n_old, older.sentence),
+        ]
         notes.append(
             f"Note: {older.source_name} ({_date_text(older.version)}) reports "
             f"{', '.join(older.values)}; the newer {newer.source_name} "
@@ -565,7 +580,7 @@ def apply_policy(
         replace(
             generated,
             answer=generated.answer + note,
-            citations=tuple(dict.fromkeys(citations)),
+            citations=_one_per_marker(citations),
             evidence=tuple(evidence),
             metadata={
                 **generated.metadata,
