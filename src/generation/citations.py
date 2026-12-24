@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field, replace
+from typing import cast
 
 from ..agents.text import content_terms
 from ..chunking.base import Chunk
@@ -183,7 +184,7 @@ def pages_holding(chunk: Chunk, claim: str) -> tuple[int, ...]:
     page does, more than half of the claim's words must be there too. Otherwise
     every word must be there. A wrong page is worse than a range.
     """
-    starts = chunk.metadata.get("page_starts")
+    starts = cast("list[list[int]] | None", chunk.metadata.get("page_starts"))
     if not starts:
         return chunk.pages
     ends = [offset for offset, _ in starts[1:]] + [len(chunk.text)]
@@ -195,7 +196,9 @@ def pages_holding(chunk: Chunk, claim: str) -> tuple[int, ...]:
     words = known - numbers
     pages = [page for page, terms in parts.items() if numbers <= terms]
     needed = len(words) // 2 + 1 if numbers and len(pages) == 1 else len(words)
-    held = tuple(page for page in pages if len(words & parts[page]) >= min(needed, len(words)))
+    held = tuple(
+        page for page in pages if len(words & parts[page]) >= min(needed, len(words))
+    )
     return held or chunk.pages
 
 

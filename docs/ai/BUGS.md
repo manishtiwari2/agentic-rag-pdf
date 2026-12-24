@@ -5,6 +5,7 @@ Type: bug, AI mistake (hallucinated or wrong AI output), or regression.
 
 | # | Date | Type | What happened | Where | Status |
 |---|---|---|---|---|---|
+| 46 | 2026-12-24 | regression | CI on `main` was red, so every PR was red. PR #144 broke both stored-baseline tests and added 2 mypy errors. `COLAB_REF` was behind the committed notebook. | `tests/test_hybrid.py`, `src/generation/citations.py`, `notebooks/build_notebooks.py` | Fixed on `fix/ci-main`. The baseline tests now cite whole chunks, as before DD-129. |
 | 45 | 2026-12-24 | bug | A short English résumé made mostly of names and lists is rejected at upload as `not_english`. Seen on 3 fake one-page résumés; one more English sentence let them in. | `src/ingestion/language.py`, `min_english_rate` in `src/config.py` | Open. |
 | 44 | 2026-12-24 | bug | High. After uploading a PDF over about 64 KB, later questions can fail with `storage_unavailable`. Steps below. | `src/request_log.py`, `src/api/app.py` | Fixed on `fix/upload-storage` (DD-125). Every HTTP request now gets a new request ID. |
 | 43 | 2026-12-23 | bug | Medium. In `pages-005.pdf` the PAGEMARKER01 question is refused, although page 1 has the marker (PG005). The same question passes in `pages-010.pdf` and `pages-025.pdf`. | model output; `src/generation/generator.py` | Fixed on `fix/marker-refusal` (DD-122). The model itself refused when the asked passage came first; the app now asks once more. |
