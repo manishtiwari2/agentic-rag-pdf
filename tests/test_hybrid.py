@@ -15,6 +15,7 @@ appearance only:
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import json
 import math
@@ -38,6 +39,7 @@ from src.evaluation.metrics import (
     RERANKING_FAILURE,
     RETRIEVAL_FAILURE,
 )
+from src.generation import citations
 from src.generation.evidence import EvidenceItem
 from src.pipeline import (
     STAGE_RERANKING,
@@ -799,6 +801,14 @@ def _before_dd107(config):
     )
 
 
+@contextlib.contextmanager
+def _whole_chunk_pages():
+    """The stored baselines cite every page of a chunk (before DD-129)."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(citations, "pages_holding", lambda chunk, claim: chunk.pages)
+        yield
+
+
 class TestBaselineAIsUnchanged:
     """Phase 4 refactored the pipeline and changed a taxonomy rule. Baseline A
     is the fixed comparison point, so a fresh dense run must reproduce the
@@ -816,6 +826,7 @@ class TestBaselineAIsUnchanged:
             "config_fingerprint",
             "scoring_rules_version",
             "error_taxonomy_version",
+            "meta_page_starts",  # added by DD-129
         }
     )
 
@@ -832,12 +843,13 @@ class TestBaselineAIsUnchanged:
         stored = json.loads(
             (BASELINE / "per_question.json").read_text(encoding="utf-8")
         )
-        run_benchmark_cli(
-            questions_path=BENCHMARK,
-            documents_dir=DOCUMENTS,
-            out_dir=tmp_path,
-            config=_before_dd107(RAGConfig.offline()),
-        )
+        with _whole_chunk_pages():
+            run_benchmark_cli(
+                questions_path=BENCHMARK,
+                documents_dir=DOCUMENTS,
+                out_dir=tmp_path,
+                config=_before_dd107(RAGConfig.offline()),
+            )
         fresh = json.loads((tmp_path / "per_question.json").read_text(encoding="utf-8"))
         assert len(fresh) == len(stored)
         for old, new in zip(self._strip(stored), self._strip(fresh)):
@@ -860,9 +872,13 @@ def hybrid_run(tmp_path_factory):
         reranking=dataclasses.replace(config.reranking, min_score=None),
     )
     config = _before_dd107(config)
-    run = run_benchmark_cli(
-        questions_path=BENCHMARK, documents_dir=DOCUMENTS, out_dir=out, config=config
-    )
+    with _whole_chunk_pages():
+        run = run_benchmark_cli(
+            questions_path=BENCHMARK,
+            documents_dir=DOCUMENTS,
+            out_dir=out,
+            config=config,
+        )
     return run, out
 
 
