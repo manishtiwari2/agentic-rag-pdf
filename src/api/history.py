@@ -39,6 +39,14 @@ class History:
                 ).mappings()
             ]
 
+    def sources(self, owner: UUID, chat_id: UUID) -> list[UUID] | None:
+        """Versions ticked for the chat's last question; None for older chats."""
+        c = chats.c
+        with tenant_transaction(self.engine, owner) as conn:
+            return conn.scalar(
+                select(c.version_ids).where(c.user_id == owner, c.id == chat_id)
+            )
+
     def read(self, owner: UUID, chat_id: UUID, before: int | None = None) -> list[dict]:
         m = messages.c
         with tenant_transaction(self.engine, owner) as conn:
@@ -123,11 +131,19 @@ class History:
             if new:
                 conn.execute(
                     chats.insert().values(
-                        user_id=owner, id=chat_id, title=question[:100]
+                        user_id=owner,
+                        id=chat_id,
+                        title=question[:100],
+                        version_ids=list(version_ids),
                     )
                 )
             else:
                 self._chat(conn, owner, chat_id, lock=True)
+                conn.execute(
+                    chats.update()
+                    .where(chats.c.user_id == owner, chats.c.id == chat_id)
+                    .values(version_ids=list(version_ids))
+                )
             conn.execute(
                 messages.insert(),
                 [
