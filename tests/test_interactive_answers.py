@@ -13,11 +13,18 @@ from src.agents.verifier import VERIFIER_SYSTEM_PROMPT
 from src.api.settings import Settings
 from src.call_budget import question_calls
 from src.chat.session import ChatSession, LLMRewriter, Turn
+from src.chunking.base import Chunk
 from src.config import RAGConfig
-from src.generation.prompts import ABSTENTION_SENTENCE, VALUE_RETRY_SYSTEM_PROMPT
+from src.generation.generator import GroundedGenerator
+from src.generation.prompts import (
+    ABSTENTION_SENTENCE,
+    SYSTEM_PROMPT,
+    VALUE_RETRY_SYSTEM_PROMPT,
+)
 from src.pipeline import build_pipeline
 from src.reranking.reranker import build_reranker
 from src.retrieval.embeddings import build_embedder
+from src.retrieval.retriever import RetrievedChunk
 from tests.pdf_fixtures import text_pdf
 from tests.test_api import (
     QUESTION,
@@ -193,6 +200,47 @@ def test_no_value_retry_when_only_the_verifier_call_is_left(tmp_path):
     with question_calls(2):
         resume_pipeline(tmp_path, model).ask("what is the GPA")
     assert VALUE_RETRY_SYSTEM_PROMPT not in model.calls
+
+
+class RefusingModel(Model):
+    """Refuses first, then gives ``retry`` when reminded to write the value."""
+
+    def __init__(self, retry):
+        super().__init__(ABSTENTION_SENTENCE)
+        self.retry = retry
+
+    def generate(self, system_prompt, user_prompt):
+        if user_prompt.endswith("for example: value [C1]\n\nAnswer:"):
+            self.answer = self.retry
+        return super().generate(system_prompt, user_prompt)
+
+
+def ask_about_a_marker(model, question):
+    chunk = Chunk("c1", "d", "PAGEMARKER01\n\nThe component ranks passages.", (1,))
+    generator = GroundedGenerator(backend=model, retry_incomplete=True)
+    return generator.generate(question, [RetrievedChunk(chunk, 1.0, 1)])
+
+
+@pytest.mark.parametrize(
+    ("retry", "refused"),
+    [("PAGEMARKER01 [C1]", False), (ABSTENTION_SENTENCE, True)],
+)
+def test_a_refusal_about_a_shown_code_is_asked_once_more(retry, refused):
+    model = RefusingModel(retry)
+    result = ask_about_a_marker(model, "Which identifier is on PAGEMARKER01?")
+    assert result.abstained is refused
+    assert result.cited_pages == (() if refused else (1,))
+    assert model.calls == [SYSTEM_PROMPT, SYSTEM_PROMPT]
+    assert result.model_calls == 2
+
+
+@pytest.mark.parametrize(
+    "question", ["Which identifier is on PAGEMARKER99?", "Who wrote the passage?"]
+)
+def test_a_refusal_without_a_shown_code_is_not_asked_again(question):
+    model = RefusingModel("PAGEMARKER01 [C1]")
+    assert ask_about_a_marker(model, question).abstained
+    assert model.calls == [SYSTEM_PROMPT]
 
 
 def test_missing_number_still_prevents_generation(tmp_path):

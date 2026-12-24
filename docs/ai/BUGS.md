@@ -5,7 +5,7 @@ Type: bug, AI mistake (hallucinated or wrong AI output), or regression.
 
 | # | Date | Type | What happened | Where | Status |
 |---|---|---|---|---|---|
-| 43 | 2026-12-23 | bug | Medium. In `pages-005.pdf` the PAGEMARKER01 question is refused, although page 1 has the marker (PG005). The same question passes in `pages-010.pdf` and `pages-025.pdf`. | model output | Open. In a test with the page texts, the model itself refused. Split from bugs 32 and 37. |
+| 43 | 2026-12-23 | bug | Medium. In `pages-005.pdf` the PAGEMARKER01 question is refused, although page 1 has the marker (PG005). The same question passes in `pages-010.pdf` and `pages-025.pdf`. | model output; `src/generation/generator.py` | Fixed on `fix/marker-refusal` (DD-122). The model itself refused when the asked passage came first; the app now asks once more. |
 | 42 | 2026-12-22 | AI mistake | High. Asked for a formula from a paper, the answer gives a wrong one with a correct page citation (REAL04). Steps below. | PDF text extraction: `src/ingestion/pdfplumber_parser.py` lost the fraction and root bars | Fixed on `fix/formula-text` (DD-121). The parser now writes fractions and roots on one line, or `[formula not readable]`. REAL04 passed twice in the app. PDFs uploaded before this fix must be uploaded again. |
 | 41 | 2026-12-22 | bug | Critical. Laptop Compose: the first questions after 5 idle minutes all fail with "Model call timed out". See detail below. | `docker-compose.yml`, `src/config.py:386`, `src/api/llm.py:70` | Open |
 | 40 | 2026-12-22 | bug | Low. On mobile and 200% zoom the source list covers the Sources button. Steps below. | chat page | Open. |
