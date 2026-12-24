@@ -442,7 +442,7 @@ class AgentConfig:
     #: question 3 in EXPERIMENT_PLAN.md section 5: chosen for latency.
     max_retrieval_iterations: int = 2
     #: Seconds after which the loop starts no new round and answers from the
-    #: evidence it has (DD-128). None means no limit.
+    #: evidence it has (DD-129). None means no limit.
     max_loop_seconds: float | None = None
     #: When a second round ran, also generate from the first round's context,
     #: so the record says whether iteration 2 changed the answer (DD-053). A

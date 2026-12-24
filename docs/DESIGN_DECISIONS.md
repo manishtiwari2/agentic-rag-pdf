@@ -4966,7 +4966,24 @@ grows. Placing the list with a script: more code for what CSS can do.
 **How it is checked.** `tests/test_web_css.py`, and in Chrome on the laptop at
 375x740, 640x360, 683x384 and 760x500.
 
-## DD-128. Stop the agent loop on time and answer with what it has
+## DD-128. A sideways page is turned upright before it is read
+
+**What.** If most characters on a page run sideways or upside down, the
+pdfplumber parser turns the page so they read left to right, then reads it as
+usual. The citation preview keeps the page as shown and reads its words in the
+same direction, so the highlight lands on it.
+
+**Why.** Bug 34. pdfplumber put sideways lines in the wrong order, about one word
+per line, so a fact on a rotated page could not be found.
+
+**Alternatives.** Turning every page with a `/Rotate` flag: it breaks landscape
+pages whose text already shows upright. Passing only pdfplumber's direction
+options: each word still ends up on its own line. PyMuPDF: AGPL (DD-033).
+
+**How it is checked.** `tests/test_rotated.py`, and LAY12 and CIT04 in the app.
+PDFs with sideways pages uploaded before this must be deleted and uploaded again.
+
+## DD-129. Stop the agent loop on time and answer with what it has
 
 **What.** `agents.max_loop_seconds` limits the time of the retrieval loop. When
 it has passed, the loop starts no new round, answers from the evidence found so
