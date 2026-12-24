@@ -12,8 +12,8 @@
         <span class="pill">{{ version.version.date or "Undated" }}{% if version.version.label %} · {{ version.version.label }}{% endif %}</span>
         <span class="muted">{{ version.page_count }} {{ "page" if version.page_count == 1 else "pages" }}</span>
       </span>
-      <span class="actions"><a class="button small" href="/documents/{{ document.id }}/versions/{{ version.id }}/pdf" target="_blank" rel="noopener">PDF</a>
-      <a class="button small primary" href="/chat?version={{ version.id }}">Ask</a></span>
+      <span class="actions"><a class="button small" href="/documents/{{ document.id }}/versions/{{ version.id }}/pdf" target="_blank" rel="noopener" aria-label="PDF of {{ document.name }}, {{ version.version.date or 'Undated' }}">PDF</a>
+      <a class="button small primary" href="/chat?version={{ version.id }}" aria-label="Ask about {{ document.name }}, {{ version.version.date or 'Undated' }}">Ask</a></span>
     </li>
     {% endfor %}
   </ul>

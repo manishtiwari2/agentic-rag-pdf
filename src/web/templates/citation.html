@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-heading">
   <div><h1>{{ source.filename }}</h1><p>Cited page {{ number }}</p></div>
-  <a class="button" href="/chat">Back to chat</a>
+  <a class="button" href="/chat{% if chat_id %}?chat_id={{ chat_id }}{% endif %}">Back to chat</a>
 </div>
 {% include "citation_body.html" %}
 {% endblock %}

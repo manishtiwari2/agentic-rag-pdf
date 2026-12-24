@@ -28,7 +28,7 @@ async def take(redis, *buckets: tuple[str, str, int, int]) -> None:
         raise ApiError(503, "rate_limiter_unavailable", "Please try again shortly.") from exc
     if blocked:
         daily = buckets[blocked - 1][0] == "questions-per-day"
-        message = "The daily question quota has been reached." if daily else "Too many requests. Try again later."
+        message = "The daily question quota has been reached." if daily else "Too many requests. Wait a few minutes and try again."
         raise ApiError(429, "daily_quota" if daily else "rate_limited", message)
 
 

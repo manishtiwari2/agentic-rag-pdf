@@ -2,11 +2,7 @@
 {% block title %}Document library{% endblock %}
 {% block content %}
 <div class="page-heading">
-  <div><h1>Document library</h1><p>Upload PDFs and choose the versions you want to ask about.</p></div>
-  <div class="actions">
-    <label class="button primary" for="pdf"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Upload PDF</label>
-    <a class="button" href="/chat">Open chat</a>
-  </div>
+  <h1>Document library</h1>
 </div>
 <div class="library-grid">
   <section class="card list-card" aria-labelledby="documents-heading">
@@ -23,8 +19,7 @@
           <svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>
           <p><strong>Drop a PDF here</strong> or choose a file</p>
           <input id="pdf" name="pdf" type="file" accept="application/pdf,.pdf" required aria-describedby="file-hint">
-          <p class="file-name" data-file-name></p>
-          <p id="file-hint" class="help">Up to {{ upload_limit }} MiB per file.</p>
+          <p id="file-hint" class="help">English PDFs with selectable text, up to {{ upload_limit }} MB.</p>
         </div>
         <label for="target-document">Add to a document <span class="optional">Optional</span></label>
         <select id="target-document" name="document_id" hx-get="/fragments/upload-targets"
@@ -49,7 +44,7 @@
   <form method="dialog">
     <h2 id="delete-heading">Delete document?</h2>
     <p id="delete-name"></p>
-    <p>All versions of this document will be removed from your library.</p>
+    <p>All versions are deleted for good. You cannot undo this.</p>
     <div class="actions"><button value="cancel">Cancel</button><button class="danger" value="delete">Delete</button></div>
   </form>
 </dialog>

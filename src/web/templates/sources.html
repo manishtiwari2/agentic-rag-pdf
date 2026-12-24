@@ -8,7 +8,7 @@
     data-name="{{ document.name }}" data-detail="{{ version.version.date or 'Undated' }}"
     {% if ((loop.first and recent) if selected is none else version.id in selected) %}checked{% endif %}>
     <span>{{ version.version.date or "Undated" }}{% if version.version.label %} · {{ version.version.label }}{% endif %}</span>
-    <small>{{ version.page_count }} pg</small>
+    <small>{{ version.page_count }} {{ "page" if version.page_count == 1 else "pages" }}</small>
   </label>
   {% endfor %}
 </div>

@@ -6,12 +6,13 @@
   {% endfor %}
 </nav>
 {% endif %}
-<div class="viewer-grid">
-  <section class="card passage"><h2>Cited passage</h2><p>{{ source.text }}</p>
-    {% if not highlighted %}<p class="help">The passage could not be positioned on this page. Use the text here to check the original PDF.</p>{% endif %}
-  </section>
+{% set pdf = "/documents/%s/versions/%s/pdf#page=%s"|format(source.document_id, version_id, number) %}
+<div class="viewer">
   {% if preview %}
-  <figure class="page-preview"><img src="data:image/png;base64,{{ preview }}" alt="Page {{ number }} of {{ source.filename }}{% if highlighted %}, with the cited text highlighted{% endif %}"></figure>
+  <figure class="page-preview"><a href="{{ pdf }}" target="_blank" rel="noopener" title="Open the PDF page"><img src="data:image/png;base64,{{ preview }}" alt="Page {{ number }} of {{ source.filename }}{% if highlighted %}, with the cited text highlighted{% endif %}"></a></figure>
   {% endif %}
+  <details class="card passage"{% if not preview or not highlighted %} open{% endif %}><summary>Cited passage</summary><p>{{ passage }}</p>
+    {% if not highlighted %}<p class="help">The passage could not be positioned on this page. Use the text here to check the original PDF.</p>{% endif %}
+  </details>
 </div>
-<p class="panel-foot"><a class="button" href="/documents/{{ source.document_id }}/versions/{{ version_id }}/pdf#page={{ number }}" target="_blank" rel="noopener">Open in new tab</a></p>
+<p class="panel-foot"><a class="button" href="{{ pdf }}" target="_blank" rel="noopener">Open in new tab (PDF)</a></p>

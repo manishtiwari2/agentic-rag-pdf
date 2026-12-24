@@ -3,7 +3,6 @@
 {% block layout %}shell auth-layout{% endblock %}
 {% block content %}
 <section class="card auth-card">
-  <p class="auth-brand"><span class="brand-mark" aria-hidden="true"></span>local-agent-pdf</p>
   <h1>{{ "Create your account" if register else "Sign in" }}</h1>
   <p class="tagline">Ask your PDFs. Check every page.</p>
   <form id="account-form" data-action="{{ 'register' if register else 'login' }}" method="post">
