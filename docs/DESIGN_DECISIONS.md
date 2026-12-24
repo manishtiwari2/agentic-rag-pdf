@@ -4882,3 +4882,24 @@ one more model call, also when the refusal was right.
 **How it is checked.** `tests/test_interactive_answers.py`: retried and
 answered, refused twice, and no retry without a shown code. With the real model,
 six questions with no answer were still refused with the reminder.
+
+## DD-123. Compose loads the model at start and keeps it loaded
+
+**What.** Docker Compose sets `OLLAMA_KEEP_ALIVE=-1`. The `ollama-model` step
+downloads the model and then loads it. The API waits for that step, so it starts
+only when the model is in memory.
+
+**Why.** Bug 41. A load can take longer than the 60 s call limit. When the app
+stops waiting, Ollama cancels the load, so every later question starts it again
+and fails. The model was unloaded after 5 idle minutes.
+
+**Alternatives.** A longer call limit: a load was measured at up to 350 s. The
+app keeps the model loaded and `/ready` reports it: also covers a restart of
+Ollama alone, but needs more code.
+
+**Limits.** The model stays in memory (about 3.6 GB). After a PC reboot or
+`docker compose restart`, run `docker compose up -d` again to load it. The same
+is true when Ollama's model process is killed (bug 31).
+
+**How it is checked.** `tests/test_compose_config.py`, and on the laptop:
+restart the stack, ask once, wait 10 minutes, ask again.

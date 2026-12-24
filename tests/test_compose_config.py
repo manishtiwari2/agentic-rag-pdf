@@ -70,6 +70,13 @@ def test_default_profile_uses_ollama_and_a_restricted_runtime_login(compose_conf
     assert services["ollama"]["deploy"]["resources"]["reservations"]["devices"][0]["count"] == 1
 
 
+@pytest.mark.parametrize("options", [(), ("-f", "docker-compose.laptop.yml")], ids=["default", "laptop"])
+def test_ollama_loads_the_model_at_start_and_keeps_it(compose_config, options):
+    services = compose_config(*options)
+    assert services["ollama"]["environment"]["OLLAMA_KEEP_ALIVE"] == "-1"
+    assert 'ollama run "$$0"' in services["ollama-model"]["entrypoint"][-1]
+
+
 def test_cpu_override_runs_offline_without_model_servers(compose_config):
     services = compose_config("-f", "docker-compose.cpu.yml")
     assert {"ollama", "ollama-model", "vllm"}.isdisjoint(services)

@@ -117,6 +117,9 @@ services:
     image: &ollama-image ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
     volumes:
       - ollama-models:/root/.ollama
+    environment:
+      # A load can outlast the app's call limit, so never unload the model (DD-123).
+      OLLAMA_KEEP_ALIVE: "-1"
     deploy:
       resources:
         reservations:
@@ -134,7 +137,8 @@ services:
 
   ollama-model:
     image: *ollama-image
-    entrypoint: ["ollama", "pull"]
+    # Also loads the model, so the API starts only when it can answer.
+    entrypoint: ["sh", "-c", 'ollama pull "$$0" && ollama run "$$0" ""']
     command: ["${LLM_MODEL:-qwen3-vl:4b-instruct-q4_K_M}"]
     environment:
       OLLAMA_HOST: ollama:11434
