@@ -5,6 +5,7 @@ hash with `git log -n 1 --oneline main`.
 
 | Date | PR | Merge hash | What changed | Approved by |
 |---|---|---|---|---|
+| 2026-12-24 | #136 | f08d187 | Bug 44: every HTTP request gets a new request ID, so questions work after a large upload (DD-125). Tag `v1.5-demo` is on this commit; the Colab demo clones it | Manish |
 | 2026-12-24 | #133 | a4eefce | Bug 39: a reopened chat ticks only its own sources, and a new chat at most 20 (DD-124, migration `0006`). Not in tag `v1.4-demo` | Manish |
 | 2026-12-24 | #130 | c363807 | Bug 41: Compose loads the model at start and never unloads it (DD-123). Not in tag `v1.4-demo`; the Colab demo already did this | Manish |
 | 2026-12-24 | #128 | e434bc1 | The Colab demo clones tag `v1.4-demo` (on this commit), with the fixes for bug 43 and PR #124. Kaggle stays on `v1.2-answer-style` | Manish |
