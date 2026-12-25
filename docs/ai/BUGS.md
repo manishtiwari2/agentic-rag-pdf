@@ -5,6 +5,7 @@ Type: bug, AI mistake (hallucinated or wrong AI output), or regression.
 
 | # | Date | Type | What happened | Where | Status |
 |---|---|---|---|---|---|
+| 51 | 2026-12-25 | bug | On the 16 GB laptop stack, uploading the 32-page NIST CSF 2.0 PDF ended with `job_timeout` (240 s limit). The first 10 pages of the same file uploaded. | `src/api/settings.py` `job_timeout_s`; `docker-compose.laptop.yml` | open |
 | 50 | 2026-12-24 | bug | On Colab (T4) the first question after setup failed after 60.3 s with `The answer took too long`. The setup only loaded the model. The first real answer after a load took over 60 s. | `notebooks/build_notebooks.py` (`OLLAMA`) | Fixed (DD-132): the setup now asks the model one question. On a fresh runtime the first question took 15.7 s. Kaggle not run. |
 | 49 | 2026-12-24 | bug | The Colab demo stopped at cell 4 on `v1.10-demo`: `This version requires zstd for extraction`. Colab has no `zstd`. | `notebooks/build_notebooks.py` (`OLLAMA`) | Fixed (DD-132): the cell installs `zstd` first. All cells ran on a fresh runtime. Tag `v1.10-demo` is still broken. Kaggle not run. |
 | 48 | 2026-12-24 | bug | Web UI review: page image off screen, raw table marks in the passage, panel over the answer, no time or Stop while waiting, a failed question left the chat, and smaller problems (22 more). | `src/web` | Fixed on `fix/ui-critique` (DD-131) |
