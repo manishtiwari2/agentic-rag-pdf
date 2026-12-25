@@ -6,7 +6,7 @@ from hashlib import sha256
 from uuid import UUID, uuid4
 
 from sqlalchemy import and_, exists, select
-from sqlalchemy.engine import Connection, Engine, RowMapping
+from sqlalchemy.engine import Connection, Engine, Row, RowMapping
 from sqlalchemy.dialects.postgresql import insert
 
 from ..chat.session import ChatSession, Turn
@@ -337,6 +337,24 @@ class DocumentLibrary:
             {"id": key, "name": versions[-1].source_name, "versions": versions}
             for key, versions in grouped.items()
         ]
+
+    @request_scope("list version files")
+    def version_files(self, user_id: UUID) -> dict[UUID, Row]:
+        """Each version's file size (``size_bytes``) and upload time (``created_at``)."""
+        v, i, f = document_versions.c, document_indexes.c, pdf_files.c
+        source = document_versions.join(
+            document_indexes, and_(v.user_id == i.user_id, v.index_id == i.id)
+        )
+        source = source.join(
+            pdf_files, and_(i.user_id == f.user_id, i.file_sha256 == f.sha256)
+        )
+        query = (
+            select(v.id, f.size_bytes, v.created_at)
+            .select_from(source)
+            .where(v.user_id == user_id)
+        )
+        with tenant_transaction(self.engine, user_id) as conn:
+            return {row.id: row for row in conn.execute(query)}
 
     @request_scope("read cited page")
     def citation_source(

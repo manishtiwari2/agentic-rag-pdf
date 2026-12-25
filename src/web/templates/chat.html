@@ -1,23 +1,25 @@
 {% extends "base.html" %}
+{% from "icons.html" import icon %}
 {% block title %}Chat{% endblock %}
-{% block bodyclass %}chat-page{% endblock %}
-{% block layout %}chat-layout{% endblock %}
+{% block layout %}chat-main{% endblock %}
+{% block history %}
+<div class="history">
+  <h2 class="side-title" id="history-heading">Recent chats</h2>
+  <ul id="chat-list" class="chat-list" aria-labelledby="history-heading">
+    {% for chat in chats %}<li><a href="/chat?chat_id={{ chat.id }}"{% if chat.id == chat_id %} aria-current="page"{% endif %} title="{{ chat.title }}">{{ chat.title }}</a></li>{% endfor %}
+  </ul>
+  {% if not chats %}<p class="help" id="no-chats">No saved chats.</p>{% endif %}
+</div>
+{% endblock %}
 {% block content %}
 {% set hint = "Try other words, or select other sources." %}
 <div class="chat-shell">
-  <aside class="sidebar" id="sidebar" aria-label="Chats">
-    <a class="button primary new-chat" href="/chat" id="new-chat" data-tip="New chat · Alt+N" aria-keyshortcuts="Alt+N Control+Shift+O"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New chat</a>
-    <h2 class="side-title" id="history-heading">Chat history</h2>
-    <ul id="chat-list" class="chat-list" aria-labelledby="history-heading">
-      {% for chat in chats %}<li><a href="/chat?chat_id={{ chat.id }}"{% if chat.id == chat_id %} aria-current="page"{% endif %} title="{{ chat.title }}">{{ chat.title }}</a></li>{% endfor %}
-    </ul>
-    {% if not chats %}<p class="help" id="no-chats">No saved chats.</p>{% endif %}
-  </aside>
   <section class="conversation" id="conversation" aria-label="Conversation">
-    <div class="convo-head">
-      <button type="button" class="icon-button" id="menu-toggle" aria-label="Chats and history" aria-expanded="false" aria-controls="sidebar"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <div class="bar">
+      <button type="button" class="icon-button" id="menu-toggle" aria-label="Chats and history" aria-expanded="false" aria-controls="sidebar">{{ icon("menu") }}</button>
       <h1 class="sr-only">Chat</h1>
       <span class="convo-title">{{ chats|selectattr("id", "equalto", chat_id)|map(attribute="title")|first|default("New chat") }}</span>
+      <button type="button" class="icon-button" id="panel-toggle" aria-label="Open or close source" aria-expanded="false" aria-controls="panel" title="Open or close source">{{ icon("panel-right") }}</button>
     </div>
     <div id="messages" class="messages" role="log" aria-label="Messages" aria-live="polite" data-hint="{{ hint }}">
       {% for message in messages %}
@@ -35,11 +37,11 @@
         {% endif %}
         {% if message.content.strip() == refusal %}<p class="help">{{ hint }}</p>{% endif %}
         <div class="actions-row">
-          <button type="button" class="icon-button" data-copy aria-label="Copy answer"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-label" aria-hidden="true"></span></button>
+          <button type="button" class="icon-button" data-copy aria-label="Copy answer">{{ icon("copy") }}<span class="copy-label" aria-hidden="true"></span></button>
           {% if message.request_id %}
           <div class="feedback" role="group" aria-label="Rate this answer" data-request-id="{{ message.request_id }}">
-            <button type="button" class="icon-button" data-rating="up" aria-label="Helpful" aria-pressed="{{ 'true' if message.rating == 'up' else 'false' }}"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
-            <button type="button" class="icon-button" data-rating="down" aria-label="Not helpful" aria-pressed="{{ 'true' if message.rating == 'down' else 'false' }}"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+            <button type="button" class="icon-button" data-rating="up" aria-label="Helpful" aria-pressed="{{ 'true' if message.rating == 'up' else 'false' }}">{{ icon("up") }}</button>
+            <button type="button" class="icon-button" data-rating="down" aria-label="Not helpful" aria-pressed="{{ 'true' if message.rating == 'down' else 'false' }}">{{ icon("down") }}</button>
           </div>
           {% endif %}
         </div>
@@ -60,25 +62,25 @@
     <div id="upload-cards" class="upload-cards" aria-live="polite" data-limit="{{ upload_limit }}"></div>
     <form id="question-form" class="composer" method="post" data-chat-id="{{ chat_id or '' }}">
       <div class="composer-box">
-        <div class="chips-row">
-          <ul id="source-chips" class="chips" aria-label="Selected sources"></ul>
-          <div class="popover-wrap">
-            <button type="button" class="chip-button" id="sources-toggle" aria-expanded="false" aria-controls="sources-popover"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Sources</button>
-            <div id="sources-popover" class="popover" role="group" aria-label="Sources" hidden>
-              <fieldset form="question-form" id="sources-list" aria-label="Source versions">
-                {% include "sources.html" %}
-              </fieldset>
-            </div>
-          </div>
-        </div>
         <label for="question" class="sr-only">Question</label>
         <textarea id="question" name="question" rows="1" maxlength="{{ max_question_chars }}"
                   placeholder="Ask about your documents…" required></textarea>
         <div class="composer-tools">
-          <button type="button" class="icon-button" id="attach" aria-label="Upload a PDF"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <button type="button" class="icon-button" id="attach" aria-label="Upload a PDF">{{ icon("plus") }}</button>
           <input type="file" id="chat-pdf" accept="application/pdf,.pdf" hidden>
+          <div class="chips-row">
+            <ul id="source-chips" class="chips" aria-label="Selected sources"></ul>
+            <div class="popover-wrap">
+              <button type="button" class="chip-button" id="sources-toggle" aria-expanded="false" aria-controls="sources-popover">{{ icon("file") }}Sources</button>
+              <div id="sources-popover" class="popover" role="group" aria-label="Sources" hidden>
+                <fieldset form="question-form" id="sources-list" aria-label="Source versions">
+                  {% include "sources.html" %}
+                </fieldset>
+              </div>
+            </div>
+          </div>
           <span class="hint" id="send-hint">Enter to send</span>
-          <button type="submit" class="send" id="send" aria-label="Send question" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+          <button type="submit" class="send" id="send" aria-label="Send question" disabled>{{ icon("send") }}</button>
         </div>
       </div>
       <p class="error" role="alert" data-error hidden></p>
@@ -86,11 +88,12 @@
     <div class="drop-overlay" id="drop-overlay" hidden><p>Drop a PDF to add it as a source</p></div>
   </section>
   <aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-heading" hidden>
+    <div class="grip" id="src-grip" role="separator" aria-orientation="vertical" aria-label="Resize source panel" tabindex="0"></div>
     <div class="panel-head">
       <h2 id="panel-heading">Cited source</h2>
-      <button type="button" class="icon-button" id="panel-close" aria-label="Close source panel"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <button type="button" class="icon-button" id="panel-close" aria-label="Close source panel">{{ icon("close") }}</button>
     </div>
-    <div class="panel-body" id="panel-body" tabindex="-1"></div>
+    <div class="panel-body" id="panel-body" tabindex="-1"><p class="help">Click a source number in an answer to see its page.</p></div>
   </aside>
   <div class="scrim" id="scrim" hidden></div>
 </div>

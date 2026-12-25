@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Page {{ number }} · {{ source.filename }}{% endblock %}
-{% block layout %}shell wide{% endblock %}
 {% block content %}
-<div class="page-heading">
-  <div><h1>{{ source.filename }}</h1><p>Cited page {{ number }}</p></div>
-  <a class="button" href="/chat{% if chat_id %}?chat_id={{ chat_id }}{% endif %}">Back to chat</a>
+<div class="wrap">
+  <div class="page-heading">
+    <div><h1>{{ source.filename }}</h1><p class="muted">Cited page {{ number }}</p></div>
+    <a class="button" href="/chat{% if chat_id %}?chat_id={{ chat_id }}{% endif %}">Back to chat</a>
+  </div>
+  {% include "citation_body.html" %}
 </div>
-{% include "citation_body.html" %}
 {% endblock %}

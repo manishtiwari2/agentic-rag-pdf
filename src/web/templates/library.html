@@ -1,44 +1,56 @@
 {% extends "base.html" %}
+{% from "icons.html" import icon %}
 {% block title %}Document library{% endblock %}
+{% block layout %}library{% endblock %}
 {% block content %}
-<div class="page-heading">
-  <h1>Document library</h1>
-</div>
-<div class="library-grid">
-  <section class="card list-card" aria-labelledby="documents-heading">
-    <h2 id="documents-heading">Your documents</h2>
-    <div id="documents" hx-get="/fragments/documents" hx-trigger="libraryChanged from:body" hx-swap="innerHTML">
-      {% include "documents.html" %}
+<div class="wrap">
+  <div class="page-heading">
+    <div><h1>Library</h1><p class="muted" id="doc-count">{{ documents|length }} {{ "document" if documents|length == 1 else "documents" }}</p></div>
+    <button type="button" class="primary" data-pick>{{ icon("upload") }}Upload PDF</button>
+  </div>
+  <form id="upload-form" method="post" data-limit="{{ upload_limit }}">
+    <div class="dropzone" data-dropzone>
+      <span class="tile">{{ icon("upload") }}</span>
+      <div><strong>Drop a PDF here</strong><span class="help" id="file-hint">English PDFs with selectable text, up to {{ upload_limit }} MB.</span></div>
+      <button type="button" class="quiet link" data-pick aria-describedby="file-hint">Choose PDF</button>
+      <input id="pdf" name="pdf" type="file" accept="application/pdf,.pdf" hidden>
     </div>
-  </section>
-  <aside class="stack" aria-label="Uploads">
-    <section class="card">
-      <h2>Upload a PDF</h2>
-      <form id="upload-form" method="post" data-limit="{{ upload_limit }}">
-        <div class="dropzone" data-dropzone>
-          <svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>
-          <p><strong>Drop a PDF here</strong> or choose a file</p>
-          <input id="pdf" name="pdf" type="file" accept="application/pdf,.pdf" required aria-describedby="file-hint">
-          <p id="file-hint" class="help">English PDFs with selectable text, up to {{ upload_limit }} MB.</p>
-        </div>
+    <div class="upload-options" id="upload-options" hidden>
+      <strong class="file-name" id="upload-name"></strong>
+      <div>
         <label for="target-document">Add to a document <span class="optional">Optional</span></label>
         <select id="target-document" name="document_id" hx-get="/fragments/upload-targets"
                 hx-trigger="libraryChanged from:body" hx-swap="innerHTML">
           {% include "upload_targets.html" %}
         </select>
+      </div>
+      <div>
         <label for="version-label">Version date or label <span class="optional">Optional</span></label>
         <input id="version-label" name="version" maxlength="200" placeholder="2026-11 Final report">
-        <progress id="upload-progress" max="100" value="0" aria-label="Upload progress" hidden></progress>
-        <p id="upload-status" class="help" role="status"></p>
-        <p class="error" role="alert" data-error hidden></p>
-        <button type="submit" class="primary">Upload PDF</button>
-      </form>
-    </section>
-    <section class="card">
-      <h2>Recent uploads</h2>
-      {% include "uploads.html" %}
-    </section>
-  </aside>
+      </div>
+      <div class="actions"><button type="reset">Cancel</button><button type="submit" class="primary">Upload</button></div>
+    </div>
+    <progress id="upload-progress" max="100" value="0" aria-label="Upload progress" hidden></progress>
+    <p id="upload-status" class="help" role="status"></p>
+    <p class="error" role="alert" data-error hidden></p>
+  </form>
+  {% include "uploads.html" %}
+  <div class="filters" id="filters"{% if not documents %} hidden{% endif %}>
+    <label class="search">{{ icon("search") }}<span class="sr-only">Search documents</span><input id="find" type="search" placeholder="Search documents" autocomplete="off"></label>
+    <select id="filter" aria-label="Show">
+      <option value="all">All documents</option>
+      <option value="many">With 2 or more versions</option>
+      <option value="one">With 1 version</option>
+    </select>
+    <select id="sort" aria-label="Sort">
+      <option value="date">Recently updated</option>
+      <option value="name">Name A to Z</option>
+    </select>
+  </div>
+  <div id="documents" hx-get="/fragments/documents" hx-trigger="libraryChanged from:body" hx-swap="innerHTML">
+    {% include "documents.html" %}
+  </div>
+  <p class="empty" id="no-match" hidden>No documents match.</p>
 </div>
 <dialog id="delete-dialog" aria-labelledby="delete-heading">
   <form method="dialog">

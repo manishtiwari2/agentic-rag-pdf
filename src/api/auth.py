@@ -47,6 +47,7 @@ class Identity:
     session_id: UUID
     role: str
     csrf_hash: str
+    email: str = ""
 
     def check_csrf(self, supplied: str | None) -> None:
         if (
@@ -149,7 +150,7 @@ class Accounts:
         s, u = sessions.c, users.c
         with tenant_transaction(self.engine, owner_id) as conn:
             row = conn.execute(
-                select(s.token_hash, s.csrf_hash, u.role)
+                select(s.token_hash, s.csrf_hash, u.role, u.email)
                 .select_from(sessions.join(users, s.user_id == u.id))
                 .where(
                     s.user_id == owner_id, s.id == session_id, s.expires_at > func.now()
@@ -157,7 +158,7 @@ class Accounts:
             ).one_or_none()
         if row is None or not compare_digest(row.token_hash, digest(token)):
             raise error
-        return Identity(owner_id, session_id, row.role, row.csrf_hash)
+        return Identity(owner_id, session_id, row.role, row.csrf_hash, row.email)
 
     def logout(self, identity: Identity) -> None:
         with tenant_transaction(self.engine, identity.user_id) as conn:

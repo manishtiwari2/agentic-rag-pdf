@@ -722,6 +722,21 @@ def test_worker_reuses_one_ingester_for_two_uploads(settings, engine, monkeypatc
     assert len(published) == 1 and published[0].returncode == 0
 
 
+def test_library_marks_only_a_clearly_newer_version(settings, engine):
+    with client(settings, engine) as browser:
+        sign_in(browser)
+        owner = UUID(browser.get("/auth/me").json()["user_id"])
+        library = browser.app.state.library
+        first = library.ingest(owner, PDF, "report.pdf", version="2025")
+        same = {"document_id": first.document_id}
+        library.ingest(owner, PDF + b"\n", "report.pdf", version="2025-06", **same)
+        # "2025" and "2025-06" cannot be ordered, so neither is marked.
+        assert ">Newest<" not in browser.get("/fragments/documents").text
+        library.ingest(owner, PDF + b"\n\n", "report.pdf", version="2026", **same)
+        page = browser.get("/fragments/documents").text
+        assert page.count(">Newest<") == 1 and 'data-versions="3"' in page
+
+
 def test_web_pages_use_saved_passages_and_escape_stored_content(settings, engine):
     with client(settings, engine) as browser, client(settings, engine) as other:
         login = browser.get("/")
@@ -737,6 +752,7 @@ def test_web_pages_use_saved_passages_and_escape_stored_content(settings, engine
         library = browser.get("/library")
         assert library.status_code == 200 and "Upload progress" in library.text
         assert "&lt;img src=x onerror=alert(1)&gt;.pdf" in library.text
+        assert f"{(len(PDF) + 1023) // 1024} KB" in library.text
         assert (
             dangerous not in library.text
             and dangerous not in other.get("/library").text

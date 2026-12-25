@@ -14,6 +14,7 @@ from ..api.errors import ApiError
 from ..errors import PDFReadError
 from ..generation.prompts import ABSTENTION_SENTENCE
 from ..ingestion.highlight import render_highlight
+from ..versioning import compare_versions
 
 root = Path(__file__).resolve().parent
 static_dir = root / "static"
@@ -50,6 +51,28 @@ def _sign_in(request: Request):
     return RedirectResponse("/login", status_code=303)
 
 
+def _listing(request: Request, account: Identity) -> dict:
+    """Documents, their file sizes and dates, and the versions to mark as newest."""
+    library = request.app.state.library
+    documents = library.list_documents(account.user_id)
+    newest = {
+        item.id
+        for document in documents
+        for item in document["versions"]
+        if len(document["versions"]) > 1
+        and all(
+            (compare_versions(item.version, other.version) or 0) > 0
+            for other in document["versions"]
+            if other is not item
+        )
+    }
+    return {
+        "documents": documents,
+        "files": library.version_files(account.user_id),
+        "newest": newest,
+    }
+
+
 @router.get("/")
 def index(request: Request):
     return RedirectResponse(
@@ -76,7 +99,7 @@ def library_page(request: Request):
         "library.html",
         account,
         active="library",
-        documents=state.library.list_documents(account.user_id),
+        **_listing(request, account),
         jobs=state.jobs.status(account.user_id),
         upload_limit=state.library.config.ingestion.max_upload_mb,
     )
@@ -91,7 +114,7 @@ def document_fragment(request: Request):
         request,
         "documents.html",
         account,
-        documents=request.app.state.library.list_documents(account.user_id),
+        **_listing(request, account),
     )
 
 

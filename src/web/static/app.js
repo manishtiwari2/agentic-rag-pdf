@@ -83,8 +83,64 @@ document.querySelector("[data-logout]")?.addEventListener("click", async () => {
     }
     throw new Error(await responseError(result, "Could not sign out."));
   } catch (failure) {
+    document.querySelector("#account-dialog").close();
     showError(document.querySelector("#session-error"), friendly(failure));
   }
+});
+
+document.addEventListener("click", (event) => {
+  const opener = event.target.closest("[data-open]");
+  if (opener) document.getElementById(opener.dataset.open).showModal();
+});
+
+const readyDot = document.querySelector("#ready-dot");
+if (readyDot) fetch("/ready").then((response) => { readyDot.hidden = !response.ok; }).catch(() => {});
+
+// Menu: closed until the user opens it. The browser remembers the choice and the width.
+const app = document.querySelector(".app");
+const sideToggle = document.querySelector("#side-toggle");
+
+function setSide(open) {
+  document.body.classList.toggle("side-closed", !open);
+  sideToggle.setAttribute("aria-expanded", String(open));
+  localStorage.setItem("side", open ? "open" : "closed");
+}
+
+if (sideToggle) {
+  if (localStorage.getItem("side") === "open") setSide(true);
+  sideToggle.addEventListener("click", () => setSide(document.body.classList.contains("side-closed")));
+}
+
+// Drag a panel's edge, or use the arrow keys on it. Dragging far inwards closes it.
+function resizer(grip, target, property, { size, grow, min, max, close }) {
+  if (!grip) return;
+  const fit = (width) => Math.min(max(), Math.max(min, width));
+  const set = (wanted) => {
+    if (wanted < min * 0.75) return close();
+    target.style.setProperty(property, fit(wanted) + "px");
+    localStorage.setItem(property, fit(wanted));
+  };
+  let width = Number(localStorage.getItem(property));
+  if (width) target.style.setProperty(property, fit(width) + "px");
+  grip.addEventListener("pointerdown", (event) => {
+    grip.setPointerCapture(event.pointerId);
+    grip.classList.add("drag");
+    event.preventDefault();
+  });
+  grip.addEventListener("pointermove", (event) => {
+    if (grip.classList.contains("drag")) set(size(event.clientX));
+  });
+  grip.addEventListener("lostpointercapture", () => grip.classList.remove("drag"));
+  grip.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    event.preventDefault();
+    width = grip.parentElement === app ? app.querySelector(".side").offsetWidth : grip.parentElement.offsetWidth;
+    set(width + (event.key === grow ? 24 : -24));
+  });
+}
+
+resizer(document.querySelector("#side-grip"), app, "--side-w", {
+  size: (x) => x, grow: "ArrowRight", min: 230, max: () => 360, close: () => setSide(false),
 });
 
 function uploadPdf(file, params, onProgress, onDone) {
@@ -102,8 +158,25 @@ function uploadPdf(file, params, onProgress, onDone) {
 
 const upload = document.querySelector("#upload-form");
 const dropzone = document.querySelector("[data-dropzone]");
-const showSubmit = () => upload.querySelector("button").scrollIntoView({ block: "nearest" });
-upload?.elements.pdf.addEventListener("change", showSubmit);
+const uploadOptions = document.querySelector("#upload-options");
+function showOptions() {
+  const file = upload.elements.pdf.files[0];
+  uploadOptions.hidden = !file;
+  if (!file) return;
+  document.querySelector("#upload-name").textContent = file.name;
+  uploadOptions.scrollIntoView({ block: "nearest" });
+}
+upload?.elements.pdf.addEventListener("change", () => {
+  showError(upload.querySelector("[data-error]"));
+  showOptions();
+});
+upload?.addEventListener("reset", () => {
+  uploadOptions.hidden = true;
+  showError(upload.querySelector("[data-error]"));
+});
+for (const button of document.querySelectorAll("[data-pick]")) {
+  button.addEventListener("click", () => upload.elements.pdf.click());
+}
 dropzone?.addEventListener("dragover", (event) => {
   event.preventDefault();
   dropzone.classList.add("dragover");
@@ -118,7 +191,7 @@ dropzone?.addEventListener("drop", (event) => {
   one.items.add(files[0]);
   upload.elements.pdf.files = one.files;
   showError(upload.querySelector("[data-error]"), files.length > 1 ? "One PDF at a time. Only the first is chosen." : "");
-  showSubmit();
+  showOptions();
 });
 upload?.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -126,7 +199,7 @@ upload?.addEventListener("submit", (event) => {
   const error = upload.querySelector("[data-error]");
   const status = document.querySelector("#upload-status");
   const progress = document.querySelector("#upload-progress");
-  const button = upload.querySelector("button");
+  const button = upload.querySelector('[type="submit"]');
   showError(error);
   status.textContent = "";
   if (!file) return;
@@ -160,6 +233,38 @@ upload?.addEventListener("submit", (event) => {
   });
 });
 
+const documentList = document.querySelector("#documents");
+
+function arrange() {
+  if (!documentList) return;
+  const cards = [...documentList.querySelectorAll(".document")];
+  const text = document.querySelector("#find").value.trim().toLowerCase();
+  const show = document.querySelector("#filter").value;
+  const byName = document.querySelector("#sort").value === "name";
+  cards.sort((a, b) => byName ? a.dataset.name.localeCompare(b.dataset.name)
+    : b.dataset.updated.localeCompare(a.dataset.updated));
+  for (const card of cards) {
+    const many = Number(card.dataset.versions) > 1;
+    card.hidden = !card.dataset.name.toLowerCase().includes(text)
+      || (show === "many" && !many) || (show === "one" && many);
+    documentList.append(card);
+  }
+  document.querySelector("#filters").hidden = !cards.length;
+  document.querySelector("#no-match").hidden = !cards.length || cards.some((card) => !card.hidden);
+  document.querySelector("#doc-count").textContent = cards.length + (cards.length === 1 ? " document" : " documents");
+}
+
+for (const control of document.querySelectorAll("#find, #filter, #sort")) {
+  control.addEventListener("input", arrange);
+}
+arrange();
+documentList?.addEventListener("click", (event) => {
+  const fold = event.target.closest("[data-fold]");
+  if (!fold) return;
+  const closed = fold.closest(".document").classList.toggle("closed");
+  fold.setAttribute("aria-expanded", String(!closed));
+});
+
 function localTimes() {
   for (const time of document.querySelectorAll("time[datetime]")) {
     time.textContent = new Date(time.dateTime).toLocaleString(undefined,
@@ -172,6 +277,7 @@ const jobStates = () => new Map([...document.querySelectorAll("#uploads .job")].
 let states = jobStates();
 let completed = document.querySelector("#uploads")?.dataset.completed;
 document.body.addEventListener("htmx:afterSwap", (event) => {
+  if (event.detail.target.id === "documents") arrange();
   if (event.detail.target.id !== "uploads") return;
   localTimes();
   // Say when an upload finishes. The newest job counts even if it was never seen queued.
@@ -871,20 +977,26 @@ const panelClose = document.querySelector("#panel-close");
 const scrim = document.querySelector("#scrim");
 const sidebar = document.querySelector("#sidebar");
 const menuToggle = document.querySelector("#menu-toggle");
+const panelToggle = document.querySelector("#panel-toggle");
 let panelOpener = null;
 
 function syncScrim() {
   scrim.hidden = panel.hidden && !sidebar.classList.contains("open");
+  panelToggle.setAttribute("aria-expanded", String(!panel.hidden));
 }
 
-async function openPanel(href, opener) {
+function showPanel(opener) {
   if (opener) panelOpener = opener;
   panel.hidden = false;
   panel.setAttribute("aria-modal", String(phone.matches));
   syncScrim();
+  panelClose.focus();
+}
+
+async function openPanel(href, opener) {
+  showPanel(opener);
   panelBody.setAttribute("aria-busy", "true");
   panelBody.textContent = "Loading…";
-  panelClose.focus();
   try {
     const response = await fetch(href.replace("/citations/", "/fragments/citations/"));
     if (response.redirected) {
@@ -920,10 +1032,16 @@ function setDrawer(open) {
 }
 
 phone.addEventListener("change", () => {
-  if (sidebar && !phone.matches) setDrawer(false);
+  if (menuToggle && !phone.matches) setDrawer(false);
 });
 
 panelClose?.addEventListener("click", closePanel);
+panelToggle?.addEventListener("click", () => (panel.hidden ? showPanel(panelToggle) : closePanel()));
+resizer(document.querySelector("#src-grip"), document.querySelector(".chat-shell"), "--src-w", {
+  size: (x) => window.innerWidth - x, grow: "ArrowLeft", min: 360,
+  max: () => Math.max(360, window.innerWidth - (app?.querySelector(".side").offsetWidth ?? 0) - 380),
+  close: closePanel,
+});
 menuToggle?.addEventListener("click", () => setDrawer(!sidebar.classList.contains("open")));
 scrim?.addEventListener("click", () => {
   if (!panel.hidden) closePanel();

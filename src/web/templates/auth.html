@@ -1,23 +1,43 @@
 {% extends "base.html" %}
+{% from "icons.html" import icon %}
 {% block title %}{{ "Create account" if register else "Sign in" }}{% endblock %}
-{% block layout %}shell auth-layout{% endblock %}
+{% block layout %}signin{% endblock %}
 {% block content %}
-<section class="card auth-card">
-  <h1>{{ "Create your account" if register else "Sign in" }}</h1>
-  <p class="tagline">Ask your PDFs. Check every page.</p>
-  <form id="account-form" data-action="{{ 'register' if register else 'login' }}" method="post">
-    <label for="email">Email</label>
-    <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="{{ 'new-password' if register else 'current-password' }}"
-           maxlength="256" {% if register %}minlength="12" aria-describedby="password-hint"{% endif %} required>
-    {% if register %}<p id="password-hint" class="help">Use at least 12 characters.</p>{% endif %}
-    <p class="error" role="alert" data-error hidden></p>
-    <button type="submit" class="primary">{{ "Create account" if register else "Sign in" }}</button>
-  </form>
-  <p class="help">
-    {% if register %}Have an account? <a href="/login">Sign in</a>.
-    {% else %}New to local-agent-pdf? <a href="/register">Create an account</a>.{% endif %}
-  </p>
+<section class="pitch">
+  <div class="brand"><span class="logo">{{ icon("logo") }}</span>local-agent-pdf</div>
+  <h2 class="headline">Answers from your PDFs, with the page to prove it.</h2>
+  <figure class="demo">
+    <figcaption class="sr-only">Example: an answer beside the highlighted line of its PDF page</figcaption>
+    <div>
+      <p class="message-user">How many casual leaves can I take in a year?</p>
+      <div class="message-assistant">You can take <strong>12 casual leaves</strong> in a year. <span class="chip">1</span></div>
+    </div>
+    <div class="sheet"><h3>4. Casual leave</h3><p><mark>Every full-time employee is entitled to 12 days of casual leave in a calendar year.</mark></p><p>Casual leave is meant for short personal needs.</p></div>
+  </figure>
+  <ul class="points">
+    {% for point in ["Every answer shows its page", "Says when the PDF has no answer", "The newer version wins", "No paid AI service needed"] %}
+    <li>{{ icon("check") }}{{ point }}</li>
+    {% endfor %}
+  </ul>
+</section>
+<section class="login">
+  <div class="login-box">
+    <div class="brand"><span class="logo">{{ icon("logo") }}</span>local-agent-pdf</div>
+    <h1>{{ "Create your account" if register else "Sign in" }}</h1>
+    <form id="account-form" data-action="{{ 'register' if register else 'login' }}" method="post">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="{{ 'new-password' if register else 'current-password' }}"
+             maxlength="256" {% if register %}minlength="12" aria-describedby="password-hint"{% endif %} required>
+      {% if register %}<p id="password-hint" class="help">Use at least 12 characters.</p>{% endif %}
+      <p class="error" role="alert" data-error hidden></p>
+      <button type="submit" class="primary">{{ "Create account" if register else "Sign in" }}</button>
+    </form>
+    <p class="help">
+      {% if register %}Have an account? <a href="/login">Sign in</a>.
+      {% else %}No account yet? <a href="/register">Create an account</a>.{% endif %}
+    </p>
+  </div>
 </section>
 {% endblock %}

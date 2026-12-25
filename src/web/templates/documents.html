@@ -1,19 +1,25 @@
+{% from "icons.html" import icon %}
 <p class="error" role="alert" id="document-error" hidden></p>
 {% for document in documents | reverse %}
-<article class="document">
+<article class="document" data-name="{{ document.name }}" data-versions="{{ document.versions|length }}"
+         data-updated="{{ files[document.versions[-1].id].created_at.isoformat() }}">
   <div class="document-header">
-    <div><h3>{{ document.name }}</h3><p class="help">{{ document.versions|length }} {{ "version" if document.versions|length == 1 else "versions" }}</p></div>
-    <button type="button" class="icon-button quiet" data-delete="{{ document.id }}" data-name="{{ document.name }}" aria-label="Delete {{ document.name }}"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
+    <button type="button" class="icon-button" data-fold aria-expanded="true" aria-label="Versions of {{ document.name }}">{{ icon("chevron") }}</button>
+    <span class="tile">{{ icon("file") }}</span>
+    <div class="title"><h2>{{ document.name }}</h2><p class="help">{{ document.versions|length }} {{ "version" if document.versions|length == 1 else "versions" }}</p></div>
+    <button type="button" class="icon-button" data-delete="{{ document.id }}" data-name="{{ document.name }}" aria-label="Delete {{ document.name }}">{{ icon("trash") }}</button>
   </div>
   <ul class="version-list">
     {% for version in document.versions | reverse %}
-    <li>
-      <span>
-        <span class="pill">{{ version.version.date or "Undated" }}{% if version.version.label %} · {{ version.version.label }}{% endif %}</span>
-        <span class="muted">{{ version.page_count }} {{ "page" if version.page_count == 1 else "pages" }}</span>
-      </span>
-      <span class="actions"><a class="button small" href="/documents/{{ document.id }}/versions/{{ version.id }}/pdf" target="_blank" rel="noopener" aria-label="PDF of {{ document.name }}, {{ version.version.date or 'Undated' }}">PDF</a>
-      <a class="button small primary" href="/chat?version={{ version.id }}" aria-label="Ask about {{ document.name }}, {{ version.version.date or 'Undated' }}">Ask</a></span>
+    {% set date = version.version.date or "Undated" %}
+    {% set label = version.version.label %}
+    {% set size = files[version.id].size_bytes %}
+    <li{% if version.id in newest %} class="latest"{% endif %}>
+      <div><strong>{{ label or date }}</strong>{% if version.id in newest %} <span class="pill status-succeeded">Newest</span>{% endif %}{% if label %}<small>{{ date }}</small>{% endif %}</div>
+      <div class="file">{{ version.source_name }}<small>{{ "%.1f MB"|format(size / 1048576) if size >= 1048576 else "%d KB"|format((size / 1024)|round(0, "ceil")) }}</small></div>
+      <span class="pages">{{ version.page_count }} {{ "page" if version.page_count == 1 else "pages" }}</span>
+      <span class="actions"><a class="button small quiet link" href="/chat?version={{ version.id }}" aria-label="Ask about {{ document.name }}, {{ date }}">{{ icon("chat") }}Ask</a>
+      <a class="button small quiet link" href="/documents/{{ document.id }}/versions/{{ version.id }}/pdf" target="_blank" rel="noopener" aria-label="Open PDF of {{ document.name }}, {{ date }}">{{ icon("file") }}Open PDF</a></span>
     </li>
     {% endfor %}
   </ul>
