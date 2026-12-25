@@ -217,7 +217,11 @@ def test_a_timed_out_upload_can_be_retried_by_its_owner_only(settings, engine):
 
         assert alice.post(f"/jobs/{job}/retry", headers=alice_token).status_code == 202
         queued = alice.get(f"/jobs/{job}").json()
-        assert queued["status"] == "queued" and queued["error_code"] is None and not queued["can_retry"]
+        assert (
+            queued["status"] == "queued"
+            and queued["error_code"] is None
+            and not queued["can_retry"]
+        )
         asyncio.run(finish_jobs(settings.redis_url))
         assert alice.get(f"/jobs/{job}").json()["status"] == "succeeded"
 
@@ -228,7 +232,10 @@ def test_other_failures_cannot_be_retried(settings, engine):
         job, _ = fail_upload(alice, token, "invalid_pdf")
         assert alice.get(f"/jobs/{job}").json()["can_retry"] is False
         rejected = alice.post(f"/jobs/{job}/retry", headers=token)
-        assert rejected.status_code == 409 and rejected.json()["error"]["code"] == "not_retryable"
+        assert (
+            rejected.status_code == 409
+            and rejected.json()["error"]["code"] == "not_retryable"
+        )
 
 
 def test_uploading_the_same_file_again_retries_a_failed_upload(settings, engine):
@@ -244,8 +251,14 @@ def test_a_failed_upload_keeps_its_pdf_for_a_day_only(settings, engine):
         token = sign_in(alice)
         job, owner = fail_upload(alice, token, "job_timeout")
         with tenant_transaction(engine, owner) as conn:
-            conn.execute(jobs.update().where(jobs.c.id == job).values(updated_at=func.now() - RETRY_WINDOW * 2))
-        assert upload(alice, token, version="v2").status_code == 202  # any new upload clears old PDFs
+            conn.execute(
+                jobs.update()
+                .where(jobs.c.id == job)
+                .values(updated_at=func.now() - RETRY_WINDOW * 2)
+            )
+        assert (
+            upload(alice, token, version="v2").status_code == 202
+        )  # any new upload clears old PDFs
         assert alice.get(f"/jobs/{job}").json()["can_retry"] is False
 
 
@@ -582,10 +595,14 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"pixels"
 
 
 def backend_with(handler):
-    backend = RemoteBackend(GenerationConfig(model_id="local-model"), "http://model/v1", "local")
+    backend = RemoteBackend(
+        GenerationConfig(model_id="local-model"), "http://model/v1", "local"
+    )
     backend.client.close()
     backend.client = OpenAI(
-        base_url="http://model/v1", api_key="local", max_retries=0,
+        base_url="http://model/v1",
+        api_key="local",
+        max_retries=0,
         http_client=httpx.Client(transport=httpx.MockTransport(handler)),
     )
     return backend
@@ -615,7 +632,10 @@ def test_remote_backend_sends_an_image_as_a_base64_data_url(image, mime):
     assert backend_with(handle).generate("system", "describe", image=image) == "answer"
     text, picture = calls[0]["messages"][1]["content"]
     assert text == {"type": "text", "text": "describe"}
-    assert picture["image_url"]["url"] == f"data:{mime};base64,{base64.b64encode(image).decode()}"
+    assert (
+        picture["image_url"]["url"]
+        == f"data:{mime};base64,{base64.b64encode(image).decode()}"
+    )
 
 
 @pytest.mark.parametrize("image", [b"", b"GIF89a-not-supported"])
@@ -702,6 +722,21 @@ def test_worker_reuses_one_ingester_for_two_uploads(settings, engine, monkeypatc
     assert len(published) == 1 and published[0].returncode == 0
 
 
+def test_library_marks_only_a_clearly_newer_version(settings, engine):
+    with client(settings, engine) as browser:
+        sign_in(browser)
+        owner = UUID(browser.get("/auth/me").json()["user_id"])
+        library = browser.app.state.library
+        first = library.ingest(owner, PDF, "report.pdf", version="2025")
+        same = {"document_id": first.document_id}
+        library.ingest(owner, PDF + b"\n", "report.pdf", version="2025-06", **same)
+        # "2025" and "2025-06" cannot be ordered, so neither is marked.
+        assert ">Newest<" not in browser.get("/fragments/documents").text
+        library.ingest(owner, PDF + b"\n\n", "report.pdf", version="2026", **same)
+        page = browser.get("/fragments/documents").text
+        assert page.count(">Newest<") == 1 and 'data-versions="3"' in page
+
+
 def test_web_pages_use_saved_passages_and_escape_stored_content(settings, engine):
     with client(settings, engine) as browser, client(settings, engine) as other:
         login = browser.get("/")
@@ -717,6 +752,7 @@ def test_web_pages_use_saved_passages_and_escape_stored_content(settings, engine
         library = browser.get("/library")
         assert library.status_code == 200 and "Upload progress" in library.text
         assert "&lt;img src=x onerror=alert(1)&gt;.pdf" in library.text
+        assert f"{(len(PDF) + 1023) // 1024} KB" in library.text
         assert (
             dangerous not in library.text
             and dangerous not in other.get("/library").text
@@ -773,37 +809,72 @@ def test_web_pages_use_saved_passages_and_escape_stored_content(settings, engine
         assert other.get(f"/chat?chat_id={chat_id}").status_code == 404
 
 
-def test_chat_fragments_serve_the_owner_only_and_old_answers_are_marked_for_rendering(settings, engine):
+def test_chat_fragments_serve_the_owner_only_and_old_answers_are_marked_for_rendering(
+    settings, engine
+):
     with client(settings, engine) as browser, client(settings, engine) as other:
-        assert browser.get("/fragments/sources", headers={"HX-Request": "true"}).headers["HX-Redirect"] == "/login"
-        assert browser.get("/fragments/sources", follow_redirects=False).status_code == 303
+        assert (
+            browser.get("/fragments/sources", headers={"HX-Request": "true"}).headers[
+                "HX-Redirect"
+            ]
+            == "/login"
+        )
+        assert (
+            browser.get("/fragments/sources", follow_redirects=False).status_code == 303
+        )
         csrf = sign_in(browser)
         sign_in(other)
         owner = UUID(browser.get("/auth/me").json()["user_id"])
         version = browser.app.state.library.ingest(owner, PDF, "report.pdf")
-        sources = browser.get("/fragments/sources", params={"selected": str(version.id)})
-        assert sources.status_code == 200 and f'value="{version.id}"' in sources.text and "checked" in sources.text
+        sources = browser.get(
+            "/fragments/sources", params={"selected": str(version.id)}
+        )
+        assert (
+            sources.status_code == 200
+            and f'value="{version.id}"' in sources.text
+            and "checked" in sources.text
+        )
         assert str(version.id) not in other.get("/fragments/sources").text
-        response = browser.post("/ask", headers=csrf, json={"question": QUESTION, "version_ids": [str(version.id)]})
+        response = browser.post(
+            "/ask",
+            headers=csrf,
+            json={"question": QUESTION, "version_ids": [str(version.id)]},
+        )
         answer = question_events(response)[-1][1]
         citation = answer["citations"][0]
         path = f"{version.id}/{citation['chunk_id']}/pages/{citation['pages'][0]}"
         panel = browser.get(f"/fragments/citations/{path}")
-        assert panel.status_code == 200 and "<html" not in panel.text and "Cited passage" in panel.text
-        assert "with the cited text highlighted" in panel.text and "Open in new tab" in panel.text
+        assert (
+            panel.status_code == 200
+            and "<html" not in panel.text
+            and "Cited passage" in panel.text
+        )
+        assert (
+            "with the cited text highlighted" in panel.text
+            and "Open in new tab" in panel.text
+        )
         assert other.get(f"/fragments/citations/{path}").status_code == 404
-        assert browser.get(f"/fragments/citations/{version.id}/foreign/pages/1").status_code == 404
+        assert (
+            browser.get(
+                f"/fragments/citations/{version.id}/foreign/pages/1"
+            ).status_code
+            == 404
+        )
         chat = browser.get(f"/chat?chat_id={answer['chat_id']}")
         assert "data-render" in chat.text and "data-marker=" in chat.text
 
 
 def ticked_sources(page):
-    return set(re.findall(r'value="([^"]+)" form="question-form"[^>]*checked', page.text))
+    return set(
+        re.findall(r'value="([^"]+)" form="question-form"[^>]*checked', page.text)
+    )
 
 
 def ingest_as_new_document(browser, owner, name):
     # Identical bytes would return the version already stored, so a PDF comment tells them apart.
-    return str(browser.app.state.library.ingest(owner, PDF + f"\n%{name}".encode(), name).id)
+    return str(
+        browser.app.state.library.ingest(owner, PDF + f"\n%{name}".encode(), name).id
+    )
 
 
 def test_reopened_chat_ticks_only_the_sources_of_its_last_question(settings, engine):
@@ -812,13 +883,22 @@ def test_reopened_chat_ticks_only_the_sources_of_its_last_question(settings, eng
         csrf = sign_in(browser)
         sign_in(other)
         owner = UUID(browser.get("/auth/me").json()["user_id"])
-        first, second = (ingest_as_new_document(browser, owner, name) for name in ("report.pdf", "other.pdf"))
+        first, second = (
+            ingest_as_new_document(browser, owner, name)
+            for name in ("report.pdf", "other.pdf")
+        )
         assert first != second
         assert ticked_sources(browser.get("/chat")) == {first, second}
         chat_id = None
         for version in (first, second):
-            question = {"question": QUESTION, "version_ids": [version], "chat_id": chat_id}
-            chat_id = question_events(browser.post("/ask", headers=csrf, json=question))[-1][1]["chat_id"]
+            question = {
+                "question": QUESTION,
+                "version_ids": [version],
+                "chat_id": chat_id,
+            }
+            chat_id = question_events(
+                browser.post("/ask", headers=csrf, json=question)
+            )[-1][1]["chat_id"]
             assert ticked_sources(browser.get(f"/chat?chat_id={chat_id}")) == {version}
         assert other.get(f"/chat?chat_id={chat_id}").status_code == 404
 
@@ -827,7 +907,10 @@ def test_new_chat_ticks_only_the_twenty_newest_documents(settings, engine):
     with client(settings, engine) as browser:
         sign_in(browser)
         owner = UUID(browser.get("/auth/me").json()["user_id"])
-        versions = [ingest_as_new_document(browser, owner, f"report-{number}.pdf") for number in range(21)]
+        versions = [
+            ingest_as_new_document(browser, owner, f"report-{number}.pdf")
+            for number in range(21)
+        ]
         assert len(set(versions)) == 21
         assert ticked_sources(browser.get("/chat")) == set(versions[1:])
 
@@ -838,26 +921,52 @@ def test_thumbs_rating_is_tied_to_the_request_and_its_owner(settings, engine):
         owner = UUID(alice.get("/auth/me").json()["user_id"])
         version = alice.app.state.library.ingest(owner, PDF, "report.pdf")
         response = alice.post(
-            "/ask", headers=alice_token, json={"question": QUESTION, "version_ids": [str(version.id)]},
+            "/ask",
+            headers=alice_token,
+            json={"question": QUESTION, "version_ids": [str(version.id)]},
         )
         asked_by = response.headers["X-Request-ID"]
         chat = question_events(response)[-1][1]["chat_id"]
 
         def rate(browser, token, request_id, rating):
-            return browser.post("/feedback", headers=token, json={"request_id": request_id, "rating": rating})
+            return browser.post(
+                "/feedback",
+                headers=token,
+                json={"request_id": request_id, "rating": rating},
+            )
 
         def saved_rating():
             return alice.get(f"/chats/{chat}/messages").json()[-1]["rating"]
 
         assert saved_rating() is None
-        assert rate(alice, alice_token, asked_by, "up").status_code == 204 and saved_rating() == "up"
-        assert rate(alice, alice_token, asked_by, "down").status_code == 204 and saved_rating() == "down"
-        assert f'data-request-id="{asked_by}"' in alice.get(f"/chat?chat_id={chat}").text
+        assert (
+            rate(alice, alice_token, asked_by, "up").status_code == 204
+            and saved_rating() == "up"
+        )
+        assert (
+            rate(alice, alice_token, asked_by, "down").status_code == 204
+            and saved_rating() == "down"
+        )
+        assert (
+            f'data-request-id="{asked_by}"' in alice.get(f"/chat?chat_id={chat}").text
+        )
         assert rate(bob, bob_token, asked_by, "up").status_code == 404
         assert rate(alice, alice_token, uuid4().hex, "up").status_code == 404
-        for bad in ({"request_id": asked_by, "rating": "meh"}, {"request_id": "not-an-id", "rating": "up"}, {}):
-            assert alice.post("/feedback", headers=alice_token, json=bad).status_code == 422
-        assert alice.post("/feedback", json={"request_id": asked_by, "rating": "up"}).status_code == 403
+        for bad in (
+            {"request_id": asked_by, "rating": "meh"},
+            {"request_id": "not-an-id", "rating": "up"},
+            {},
+        ):
+            assert (
+                alice.post("/feedback", headers=alice_token, json=bad).status_code
+                == 422
+            )
+        assert (
+            alice.post(
+                "/feedback", json={"request_id": asked_by, "rating": "up"}
+            ).status_code
+            == 403
+        )
         assert saved_rating() == "down"
 
 

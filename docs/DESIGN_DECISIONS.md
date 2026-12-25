@@ -5064,3 +5064,25 @@ was not run.
 
 **How it is checked.** `tests/test_notebooks.py`, and a fresh Colab run: the
 first question took 15.7 s.
+
+---
+
+## DD-133. A lighter UI with a side menu that folds and resizes
+
+**What.** One light blue and amber palette. Signed-in pages share a side menu that
+is closed by default, opens and resizes by dragging its edge, and remembers both
+in the browser. Sign out and the email are in an Account window. The library can
+search, filter, sort and fold documents, shows each file's size, and marks a
+version "Newest" only when its date is clearly after all others (DD-007 rules).
+The source panel in chat can be opened and resized on wide screens.
+
+**Why.** The old pages were plain and the library showed little about each file.
+
+**Alternatives.** A front-end framework or an icon package: a new dependency and a
+build step for what CSS, one script and an SVG sprite do. Searching in the
+database: the page already holds every document of the user.
+
+**Limits.** The panel shows the cited page as before. It has no page-by-page reader.
+
+**How it is checked.** `tests/test_api.py` (newest mark, file size, escaping),
+`tests/test_web_css.py`, and a manual check on a wide screen and a phone width.
