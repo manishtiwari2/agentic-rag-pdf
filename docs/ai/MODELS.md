@@ -8,6 +8,7 @@ Add a row per merged PR. If no AI was used, write "none". A human
 
 | Date | PR / task | Subsystem | AI tool and model | Human reviewer |
 |---|---|---|---|---|
+| 2026-12-25 | #154 | Web UI in `src/web`, file sizes in `src/storage/library.py`, email in `src/api/auth.py`, DD-133, tag `v1.12-demo` | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-24 | #152 | Colab and Kaggle Ollama setup, DD-132, tag `v1.11-demo` | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-24 | #150 | Web UI in `src/web`, `src/api/limits.py`, tests, DD-131, tag `v1.10-demo` | Claude Code, Sonnet 5.6 | Manish |
 | 2026-12-24 | #132 | Loop time limit in `src/config.py` and `src/pipeline.py`, tests, DD-130 (Anuradha's PR) | not stated | Manish |
