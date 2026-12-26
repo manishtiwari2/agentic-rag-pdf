@@ -41,7 +41,7 @@ GPU_RUNNER = HERE / "gpu_benchmark_run.ipynb"
 KAGGLE_RUNNER = HERE / "kaggle_benchmark.ipynb"
 COLAB_DEMO = HERE / "colab_demo.ipynb"
 #: The tag the Kaggle run measures (DD-034).
-KAGGLE_REF = "v1.2-answer-style"
+KAGGLE_REF = "v1.12-demo"
 #: The tag the Colab demo runs. Move it when the demo needs newer code.
 COLAB_REF = "v1.12-demo"
 #: The Docling requirement of pyproject.toml and the Ollama version of docker-compose.yml.
