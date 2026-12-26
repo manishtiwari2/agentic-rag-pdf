@@ -34,6 +34,7 @@ class Settings:
     worker_embedding_batch_size: int = EmbeddingConfig().batch_size
     llm_model_revision: str = ""
     max_figures: int = 0
+    ocr: bool = False
     model_dtype: str = "auto"
 
     def __post_init__(self) -> None:
@@ -114,6 +115,7 @@ class Settings:
             redis_url=required["REDIS_URL"],
             code_version=required["RAG_CODE_VERSION"],
             offline=os.environ.get("RAG_OFFLINE") == "1",
+            ocr=os.environ.get("RAG_OCR") == "1",
             llm_base_url=os.environ.get("LLM_BASE_URL", cls.llm_base_url),
             llm_model=os.environ.get("LLM_MODEL", cls.llm_model),
             llm_api_key=os.environ.get("LLM_API_KEY", ""),
@@ -149,6 +151,8 @@ class Settings:
             ingestion = replace(
                 ingestion, parser="docling", max_figures=self.max_figures
             )
+        if self.ocr:
+            ingestion = replace(ingestion, ocr=True)
         # The refinement counterfactual is an extra model call that no user sees (DD-108).
         agents = replace(
             config.agents,

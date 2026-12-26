@@ -106,6 +106,7 @@ deployment environment.
 | `STORAGE_BYTES` | no | Per-user storage cap in bytes | `268435456` |
 | `DAILY_QUESTIONS` | no | Per-user daily quota | `100` |
 | `JOB_TIMEOUT_S` | no | Ingestion time limit | `240` |
+| `RAG_OCR` | no | `1` reads scanned pages with Tesseract (DD-134) | `0` |
 | `JOB_MEMORY_BYTES` | no | Ingestion process memory limit on Linux | `8589934592` |
 | `CORS_ORIGINS` | no | Which websites may call the API | `https://rag.example.org` |
 | `HF_HOME` | no | Model cache folder (a Docker volume) | `/data/hf` |

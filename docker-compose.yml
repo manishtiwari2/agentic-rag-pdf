@@ -10,6 +10,7 @@ x-runtime-environment: &runtime-environment
   REDIS_URL: redis://redis:6379/0
   RAG_CODE_VERSION: ${RAG_CODE_VERSION:?Set RAG_CODE_VERSION for this deployment}
   RAG_OFFLINE: ${RAG_OFFLINE:-0}
+  RAG_OCR: ${RAG_OCR:-0}
   LLM_BASE_URL: http://ollama:11434/v1
   LLM_MODEL: ${LLM_MODEL:-qwen3-vl:4b-instruct-q4_K_M}
   HF_TOKEN: ${HF_TOKEN:-}

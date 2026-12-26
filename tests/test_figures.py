@@ -42,6 +42,14 @@ class TestConfig:
         assert (online.parser, online.max_figures) == ("docling", 8)
         assert Settings("db", "redis", "v1", offline=True, max_figures=8).rag_config().ingestion.max_figures == 0
 
+    def test_the_api_reads_scanned_pages_only_when_rag_ocr_is_1(self, monkeypatch):
+        for name, value in (("DATABASE_URL", "db"), ("REDIS_URL", "redis"), ("RAG_CODE_VERSION", "v1")):
+            monkeypatch.setenv(name, value)
+        monkeypatch.delenv("RAG_OCR", raising=False)
+        assert Settings.from_env().rag_config().ingestion.ocr is False
+        monkeypatch.setenv("RAG_OCR", "1")
+        assert Settings.from_env().rag_config().ingestion.ocr is True
+
 
 class TestPrompt:
     def test_the_prompt_marks_document_text_as_data(self):
