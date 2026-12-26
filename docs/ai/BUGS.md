@@ -5,6 +5,7 @@ Type: bug, AI mistake (hallucinated or wrong AI output), or regression.
 
 | # | Date | Type | What happened | Where | Status |
 |---|---|---|---|---|---|
+| 52 | 2026-12-26 | bug | On Colab (T4) with `v1.13-demo`, loading the demo library with Docling on froze the machine for 20 to 40 seconds at a time. The public link showed error 1033, `/ready` failed, and the seed step crashed on the 5th of 10 PDFs. One PDF took 357 s. | `notebooks/build_notebooks.py` | Fixed: Docling is off in the demo (`v1.14-demo`). The cause of the freeze is not proven. |
 | 51 | 2026-12-25 | bug | On the 16 GB laptop stack, uploading the 32-page NIST CSF 2.0 PDF ended with `job_timeout` (240 s limit). The first 10 pages of the same file uploaded. | `src/api/settings.py` `job_timeout_s`; `docker-compose.laptop.yml` | open |
 | 50 | 2026-12-24 | bug | On Colab (T4) the first question after setup failed after 60.3 s with `The answer took too long`. The setup only loaded the model. The first real answer after a load took over 60 s. | `notebooks/build_notebooks.py` (`OLLAMA`) | Fixed (DD-132): the setup now asks the model one question. On a fresh runtime the first question took 15.7 s. Kaggle not run. |
 | 49 | 2026-12-24 | bug | The Colab demo stopped at cell 4 on `v1.10-demo`: `This version requires zstd for extraction`. Colab has no `zstd`. | `notebooks/build_notebooks.py` (`OLLAMA`) | Fixed (DD-132): the cell installs `zstd` first. All cells ran on a fresh runtime. Tag `v1.10-demo` is still broken. Kaggle not run. |

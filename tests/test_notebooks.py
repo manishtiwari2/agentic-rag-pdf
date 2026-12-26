@@ -150,8 +150,8 @@ class TestColabDemo:
         assert ref == build_notebooks.COLAB_REF and '"--branch", REF' in self.SOURCE
 
     def test_it_turns_on_tables_figures_and_scans(self):
-        assert ".[api,postgres,retrieval-models,docling]" in self.SOURCE
-        assert 'MAX_FIGURES="8", RAG_OCR="1", JOB_TIMEOUT_S="900"' in self.SOURCE
+        assert ".[api,postgres,retrieval-models]" in self.SOURCE
+        assert 'RAG_OCR="1", JOB_TIMEOUT_S="900"' in self.SOURCE and "MAX_FIGURES" not in self.SOURCE
 
     def test_it_runs_the_compose_commands(self):
         compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")

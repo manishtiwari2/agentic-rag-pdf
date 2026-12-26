@@ -5107,3 +5107,7 @@ manual Colab run with a table, a figure and a scanned-page question.
 
 **Limits.** Tesseract reads clean scans better than tilted or blurred photos. OCR stops
 at 20 pages per file. Scan accuracy is not measured.
+
+**Changed the same day.** The first Colab run of `v1.13-demo` showed that Docling is too
+heavy for a free T4 session (bug 52). The demo now keeps Docling off (`v1.14-demo`) and
+keeps `RAG_OCR=1`. Tables are read as plain text and pictures are not read.
