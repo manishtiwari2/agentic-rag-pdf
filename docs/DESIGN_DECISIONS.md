@@ -5086,3 +5086,24 @@ database: the page already holds every document of the user.
 
 **How it is checked.** `tests/test_api.py` (newest mark, file size, escaping),
 `tests/test_web_css.py`, and a manual check on a wide screen and a phone width.
+
+## DD-134. Turn on tables, figures and scans in the Colab demo
+
+**Decision.** The Colab demo installs the `docling` extra and sets `MAX_FIGURES=8`,
+`RAG_OCR=1` and `JOB_TIMEOUT_S=900`. `RAG_OCR=1` is a new setting that turns on the
+DD-067 OCR for pages with no text layer. The default stays off everywhere else, so the
+Docker image and the laptop stack behave as before. `prefetch_models` now loads the
+Docling models before the first upload when the parser is `docling`.
+
+**Why.** The client now asks for tables, pictures and poor scans. This changes DD-100
+for the demo only: the first brief said no scanned PDFs. All three features already
+existed (DD-067, DD-096, DD-104) and only had to be switched on.
+
+**Alternatives.** `unstructured` with `hi_res` (does the same job; not measured against
+Docling here). Send page images to the vision model at answer time (too slow).
+
+**How it is checked.** `tests/test_figures.py` and `tests/test_notebooks.py`, then a
+manual Colab run with a table, a figure and a scanned-page question.
+
+**Limits.** Tesseract reads clean scans better than tilted or blurred photos. OCR stops
+at 20 pages per file. Scan accuracy is not measured.

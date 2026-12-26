@@ -131,6 +131,13 @@ class DoclingParser(PdfPlumberParser):
         return figures
 
 
+def prefetch_docling() -> None:
+    """Load Docling's models, downloading them on first use."""
+    from docling.datamodel.base_models import InputFormat  # noqa: PLC0415
+
+    _converter().initialize_pipeline(InputFormat.PDF)
+
+
 @lru_cache(maxsize=1)
 def _converter():
     """One converter per process: loading the table model is the slow part."""

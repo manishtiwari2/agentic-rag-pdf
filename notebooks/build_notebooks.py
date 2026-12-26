@@ -43,7 +43,7 @@ COLAB_DEMO = HERE / "colab_demo.ipynb"
 #: The tag the Kaggle run measures (DD-034).
 KAGGLE_REF = "v1.12-demo"
 #: The tag the Colab demo runs. Move it when the demo needs newer code.
-COLAB_REF = "v1.12-demo"
+COLAB_REF = "v1.13-demo"
 #: The Docling requirement of pyproject.toml and the Ollama version of docker-compose.yml.
 DOCLING_SPEC = "docling>=2.157,<3"
 OLLAMA_VERSION = "0.40.19"
@@ -958,7 +958,7 @@ if not CODE.exists():
     sh("git", "clone", "--depth", "1", "--branch", REF, REPO_URL, CODE)
 os.chdir(CODE)
 sys.path.insert(0, str(CODE))
-sh(sys.executable, "-m", "pip", "install", "-q", "-e", ".[api,postgres,retrieval-models]")
+sh(sys.executable, "-m", "pip", "install", "-q", "-e", ".[api,postgres,retrieval-models,docling]")
 '''
 
 
@@ -1052,6 +1052,8 @@ os.environ.update(
     CORS_ORIGINS=LINK,
     # The memory limit counts address space, and CUDA reserves far more than it uses: no limit on the GPU.
     JOB_MEMORY_BYTES=str(2**40),
+    # Docling tables, figure descriptions and OCR for scanned pages; they need more time.
+    MAX_FIGURES="8", RAG_OCR="1", JOB_TIMEOUT_S="900",
 )
 sh(sys.executable, "-m", "src.storage.bootstrap",
    DATABASE_URL=DB.format("rag_admin"), PGPASSWORD=ADMIN_PASSWORD, RAG_DB_PASSWORD=APP_PASSWORD)
